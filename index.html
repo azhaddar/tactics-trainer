@@ -124,6 +124,13 @@ canvas{display:block;touch-action:manipulation}
 #scrub{width:100%;height:26px;margin:0;accent-color:var(--su)}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .main{min-width:92px}
+[data-mode=pos] .moving,[data-mode=pos] #scrub,[data-mode=move] .still{display:none!important}
+.lbl{font-weight:600;color:var(--soft);margin-left:auto}
+#mode button{min-height:40px}#mode button[aria-pressed=true]{background:var(--bib);color:var(--bibink)}
+#bubble{position:absolute;max-width:min(270px,44%);background:#fff;color:#122218;border-radius:14px;padding:9px 13px;font:600 15px/1.35 var(--f);box-shadow:0 4px 14px rgb(0 0 0/.35);pointer-events:none}
+#bubble[hidden]{display:none}
+.mind{background:var(--bib);color:var(--bibink);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:17px;line-height:1.4;font-weight:600}
+.mind h3{font:700 14px/1.2 var(--fs);margin-bottom:4px}
 #event{font:700 16px/1.2 var(--fs);margin-left:auto}
 .card h2{margin-bottom:2px}
 .view{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;display:grid;gap:8px}
@@ -167,6 +174,7 @@ dialog::backdrop{background:rgb(6 24 13/.55)}
 }
 /* Phones and narrow panes */
 @media (max-width:699.9px){
+  #bubble{display:none}.lbl{margin-left:0}
   .top{flex-wrap:wrap;gap:8px 10px}.top h1{font-size:19px;flex:1}.top nav{order:3;width:100%;margin:0}.top nav button{flex:1}.acts button{padding:0 10px}
   main{padding:10px 10px 16px;flex:none}
   .boardwrap{height:min(128vw,640px);order:-2}.side{order:-1}
@@ -197,11 +205,13 @@ dialog::backdrop{background:rgb(6 24 13/.55)}
 
 <main id="sim">
   <section class="stage" aria-label="Simulation">
-    <div class="cv" id="cv"><canvas id="pitch" aria-label="Landscape pitch. Your team attacks left to right. Tap a player to select him."></canvas></div>
+    <div class="cv" id="cv"><canvas id="pitch" aria-label="Landscape pitch. Your team attacks left to right. Tap a player to select him."></canvas><div id="bubble" hidden></div></div>
     <div class="deck">
+      <div class="seg" id="mode" role="group" aria-label="View"></div>
       <div class="phases" id="phases"></div>
       <input type="range" id="scrub" min="0" max="100" value="0" aria-label="Position in the move">
-      <div class="ctl">
+      <div class="ctl still"><button id="btn-prev">Previous phase</button><button id="btn-next" class="main">Next phase</button><span class="lbl">Ball on the</span><div class="seg" id="bside" role="group" aria-label="Ball side"></div></div>
+      <div class="ctl moving">
         <button id="btn-play" class="main"></button>
         <div class="seg" id="speed" role="group" aria-label="Speed"></div>
         <button id="btn-loop" aria-pressed="false">Repeat this phase</button>
@@ -216,8 +226,8 @@ dialog::backdrop{background:rgb(6 24 13/.55)}
       <h2>Opponents</h2>
       <label class="tick"><input type="checkbox" id="opp-on"> Show opponents</label>
       <div class="two"><label>Formation<select id="opp-form"></select></label><label>Pressing<select id="opp-press"><option value="-1">Low</option><option value="0">Medium</option><option value="1">High</option></select></label></div>
-      <h2>Movement trails</h2>
-      <div class="seg" id="trails" role="group" aria-label="Movement trails"></div>
+      <h2 class="moving">Movement trails</h2>
+      <div class="seg moving" id="trails" role="group" aria-label="Movement trails"></div>
     </div>
   </aside>
 </main>
@@ -452,6 +462,70 @@ const FORMS = {
   '5-4-1':'GK:GK.De DL:FB.Su DCL:CD.De DC:CD.Co DCR:CD.De DR:FB.Su ML:W.Su MCL:CM.De MCR:CM.Su MR:W.Su STC:TF.Su'
 };
 if (typeof module!=='undefined') module.exports={SLOTS,DUTY,ROLES,GROUP_ROLES,MOVE,PLAYMAKERS,GOES_INSIDE,STAYS_WIDE,DROPS,RUNS,HOLDS,TEAM,PLAYER,MENT,STYLES,FORMS};
+</script>
+<script>// What each role is thinking, in his own words. Order: build-up, midfield, final third, ball lost, defending, ball won.
+// A line can differ per duty: {De:..,Su:..,At:..}. null = use the line for his position (GROUP_THINK).
+'use strict';
+const cbDuty={De:'I hold the line with my partner and mark their striker.',St:'I step out early and meet their striker before he turns.',Co:'I stay a few metres deeper and sweep up anything played behind us.'};
+const THINK={
+GK:['I give a safe option behind the defence. Short pass if someone is free.','I stay near my goal and watch.','Nothing for me here. I stay near my goal and stay awake.','I get set. They may break quickly.','I stay on my line and get ready for the shot.','I hold my position. The others go.'],
+SK:['I step out so we have one more man to pass to.','I move up behind the defence, in case the ball comes back.','The defence is high, so I stand well off my line to cover the space behind them.','If they play it long behind us, I come out and clear it.','I stay a bit off my line, ready to sweep up.','I move up again behind the defence.'],
+CD:['I split wide so I have time on the ball, then give a simple pass.','I move up with the team and stay behind the ball.','I hold near halfway and watch their striker. No adventures.',null,cbDuty,null],
+BPD:['I split wide and look for a forward pass, not just the easy one.','I move up and offer myself. If I get it, I try to pass through their midfield.','I hold near halfway. If the ball comes back, I start the next attack.',null,cbDuty,null],
+NCB:['I am not here to play. If it comes to me, I clear it long.','I stay back and stay safe.','I stay deep and watch their striker.',null,cbDuty,null],
+L:['I start in the back line, but I am already looking to step up.',{De:'I leave the back line and stand next to the defensive midfielder.',Su:'I leave the back line and join central midfield.'},{De:'I play like a deep midfielder now and keep the ball moving.',Su:'I play as a midfielder now. I look for the pass that opens them up.'},'My place in defence is empty. I must run back now!',null,null],
+WCB:['I go wide, almost like a full-back, to give a pass on the side.',{De:'I stay wide in the back line behind the wing-back.',Su:'I carry on up the side to support the wing-back.',At:'I go forward on the side. I want to join this attack.'},{De:'I stay back and cover the wing-back.',Su:'I support from behind so the wing-back can go.',At:'I go past the wing-back and give them another man to worry about.'},{De:null,Su:'I went forward, so I must get back into the three.',At:'I am far from home. I must sprint back into the three.'},null,null],
+FB:['I stand wide so the centre-back can find me.',{De:'I stay level with the centre-backs. Others can attack.',Su:'I move up with midfield and support the winger from behind.',At:'I am already going. I want to get past my winger.'},{De:'I stay back in case we lose it.',Su:'I wait behind the winger. If he gets stuck, he can pass back to me and I cross.',At:'I overlap on the outside and cross from near the byline.'},{De:'I am already back. I slow them down.',Su:'I run back to my flank.',At:'My flank is wide open. I must sprint back!'},null,null],
+WB:['I go high and wide early. The whole flank is mine.',{De:'I go up a little, but I keep an eye on my flank.',Su:'I give width next to midfield, so they must stretch.',At:'I push right up the touchline.'},{De:'I stay behind the attack, wide, as a safe pass.',Su:'I stay wide and look for the cross.',At:'I go to the byline and cross. I am a winger now.'},{De:'I am close to home. I get back in line.',Su:'I run back. It is a long flank.',At:'I am very high. This is the danger. Sprint back!'},null,null],
+NFB:['I stay level with the centre-backs and keep it very simple.','I do not go forward. My job is behind me.','I stay back with the centre-backs.','I am already back. Nobody passes me.','I defend my flank. Nothing else matters.','I stay home. Others can attack.'],
+CWB:['I go very high and wide straight away.','I am free to roam, so I look for space on the wing.',{Su:'I join in near the box, but I check behind me too.',At:'I play like a winger. I take them on and cross.'},'I am far up the pitch. I must run all the way back!',null,null],
+IWB:['I start wide so they do not know what I will do. Then I drift inside.',{De:'I tuck in next to the defensive midfielder and stay there.',Su:'I go inside and play as a midfielder. The winger keeps the width, not me.',At:'I go inside, but I do not stop there.'},{De:'I stay next to the defensive midfielder to protect us.',Su:'I sit behind the attack. If the ball comes out, I keep it going.',At:'I go into the half-space near the box and look for a pass or a shot.'},'I am inside, but my flank is outside. I run back out wide, fast!','I am a normal full-back now. I guard my flank.','I start drifting inside again.'],
+IFB:['I tuck in as a third centre-back so we can build with three.','I stay in the back three. The other side can go forward.','I stay back as a centre-back and guard against the counter.','I am already back. I slide out to my flank.','I am a normal full-back now. I guard my flank.','I tuck in again as the third centre-back.'],
+DM:['I stand in front of the centre-backs and give them an easy pass.',{De:'I stay behind the midfielders and keep us balanced.',Su:'I move up with midfield and help pass it around.'},{De:'I stay behind everyone. If we lose it, I am the first wall.',Su:'I support from behind and pick up loose balls.'},'I get in front of the defence and slow them down.',null,null],
+DLP:['Give it to me! I come deep so I can start the attack.','I move towards the ball. I want to decide where we go next.',{De:'I stay deep behind the play and switch it to the free side.',Su:'I wait outside the box. If they are packed on one side, I find the other.'},null,null,'Give it to me. I pick the first pass.'],
+BWM:['I stay near the ball and keep it simple. Creating is not my job.','I stay close, so if we lose it I win it straight back.',{De:'I stay behind the attack, ready to jump on any loose ball.',Su:'I follow the attack and hunt for the second ball.'},'My moment! I go and win it back.','I leave my spot and hunt the ball. I just hope someone covers behind me.','Done my job. I give it to someone creative.'],
+A:['I stand in front of the centre-backs. I barely move.','I stay here. Everyone else can go, because I do not.','I stay behind the whole attack and guard the middle.','I do not chase. I block the middle and wait for help.','I guard the space in front of the defence. I will not be pulled out.','I stay. I give the short pass and let the others run.'],
+HB:['I drop between the centre-backs, so we are three at the back.','I stay in the back line so the full-backs can go up.','I am a centre-back now. I guard us while the full-backs attack.','I am already deep. I hold them up until the full-backs return.','I step back in front of the defence.','I drop into the back line again.'],
+REG:['I go wherever the ball is. Everything should start with me.','I roam and look for the ball. I want to try something special.','I look for the risky pass: the long switch or the through ball.','I press straight away. Sitting back is not my style.','I press rather than wait, so I need cover behind me.','Give it to me. I look for the big pass forward.'],
+RPM:['I come deep to get the ball from the defence.','I drive forward with it. I am never in one place.','I arrive behind the striker and combine around the box.','I went a long way up. I work back into midfield.',null,'I take it and carry us forward.'],
+SV:['I sit deep next to my partner and wait.',{Su:'I start moving forward. My partner stays.',At:'Now I go! My partner covers behind me.'},{Su:'I arrive late at the edge of the box for the pass or the shot.',At:'I arrive late in the box. Nobody is marking me.'},'I am a defensive midfielder, but I am near the box. Run back!',null,'I look for the space to run into.'],
+CM:['I find a gap in midfield so the defence can pass to me.',{De:'I stay a bit deeper so my partner can go.',Su:'I stay in the middle and link everyone.',At:'I start my run. I want to get in the box.'},{De:'I stay outside and guard against the counter.',Su:'I stay near the edge of the box and keep the attack going.',At:'I run into the box beside the striker. They forget to track me.'},{De:'I am already back. I block the middle.',Su:null,At:'I am in their box and we lost it. Sprint back!'},null,null],
+B2B:['I help at the back first. I show for the ball.','I move up with the play. I have the legs for it.','I arrive late in the box, when they are watching the striker.','Now the other way! I run all the way back.',null,'Off again. I run with the attack.'],
+AP:[{Su:'I come towards the ball to help us build.',At:'I wait higher, between their midfield and attack.'},{Su:'I look for a pocket and show for the ball. Pass it to me.',At:'I stay between their midfield and defence. If I can turn there, they are in trouble.'},{Su:'I stay just outside the box and look for the killer pass.',At:'I stay close to the box. Killer pass first, then I run at them.'},null,null,'Find me early. I play the pass that starts the attack.'],
+MEZ:['I start in midfield and drift a little to the side.',{Su:'I move into the half-space, between their full-back and centre-back.',At:'I push into the half-space and keep going.'},{Su:'I stay in the half-space and combine with the winger.',At:'I run from the half-space into the box.'},'I am far from the middle. I must get back or there is a hole there.',null,'I go straight for the half-space.'],
+CAR:['I move sideways to give the full-back a pass.','I fill the gap between the middle and the flank.','I stay behind and cover the side, so the full-back can attack.','I slide across and cover the open flank.','I cover sideways and help my full-back.','I keep it simple and keep my shape.'],
+WM:['I stand wide and hold my shape.',{De:'I stay behind the ball on my side.',Su:'I move up with midfield and keep the width.',At:'I push on down the wing.'},{De:'I stay back a bit and cross from deep if I get it.',Su:'I stay wide and look for the early cross.',At:'I go at the full-back and cross.'},null,'I am back in the midfield line, helping my full-back.',null],
+W:['I stay on the touchline to stretch them.','I keep wide, chalk on my boots. That opens the middle for others.',{Su:'I stay wide and get the cross in early.',At:'I beat him on the outside, go to the byline and cross.'},null,null,'I run down the wing into the space.'],
+DW:['I stay wide and near their full-back.','I move up the wing, always close to their full-back.',{De:'I stay a bit behind, ready to press their full-back.',Su:'I cross or pass inside quickly.'},'Their full-back wants the ball. I jump on him!','Their full-back is my man. I press him.','I won it. Quick pass inside.'],
+WP:['I start wide, but I am looking for a way inside.','I leave the wing and go inside to find the ball. Someone else take the wing!',{Su:'I play from inside, outside the box, and look for the pass.',At:'I find a pocket near the box and make something happen.'},'I am inside, so my flank is empty. I get back there.',null,'Give it to me and move.'],
+IW:['I start wide on the touchline.','I am still wide, but I start turning inwards.',{Su:'I cut inside and look for a pass or a cross.',At:'I cut inside and run straight at them. I want to shoot.'},null,null,'I run at them with the ball while they are open.'],
+IF:['I start wide, so their full-back comes out to me.',{Su:'I start coming inside, looking for the ball.',At:'I move inside behind their full-back. He has lost me.'},{Su:'Oh, I need to come inside and set someone up, or shoot if it opens.',At:'Oh, I need to get into the box now! I am a second striker, not a winger.'},{Su:null,At:'I am stuck up here. My full-back is alone until I get back.'},{Su:null,At:'I help a little, but I stay higher than the others for the counter.'},'There is space behind their full-back. I run there now.'],
+WTF:['I stand on their full-back. Hit it long to me.','I hold my position and win the high balls.',{Su:'I knock it down for the runners.',At:'I attack the far post. The cross is mine.'},null,'I stay fairly high as the target for a clearance.','Long ball to me. I hold it up.'],
+RMD:['I do not help much here. I look for where the space will be.','I drift inside. Nobody knows who should mark me.','There! An empty spot in the box. I go there and wait.','I do not run back much. I look for the next gap.','I hardly defend. Someone must cover my flank.','They are out of shape. I look for the hole.'],
+AM:['I stand between their midfield and defence and wait.','I show for the ball behind the striker.',{Su:'I link up outside the box and play someone in.',At:'I join the striker in the box.'},null,'I stay on their deepest midfielder.',null],
+T:['I wander. If there is space, that is my position.','I float around and look for the ball in dangerous places.','I try something they do not expect.','Defending is not for me. The others can win it back.','I stay high and rest. I need workers behind me.','Give it to me while they are open!'],
+EG:['I stand behind the striker and wait.','I stay here. Everything should go through me.','I stand still outside the box, and the others run around me. I feed them.','I do not chase much.','I stay high and wait for us to win it.','Find me. I am where I always am.'],
+SS:['I wait behind the striker and look for the gap.','When the striker moves, I go past him.','I run beyond the striker and score.','I am near their defence, so I press.','I press from the front.','I run straight in behind.'],
+DLF:[{Su:'I come short to help us get out.',At:'I stay high, but I am ready to come short.'},{Su:'I drop off their centre-back. If he follows, there is a hole behind him.',At:'I link the play first, then I turn and go.'},{Su:'I stay at the edge of the box, hold it, and feed the runners.',At:'My linking job is done. I get in the box.'},null,'I stand in front of their midfielder and block the pass.','I hold it up until help comes.'],
+AF:['I stay on the last defender. That pushes them back.','I watch the ball and get ready to run into the channel.','I run in behind. One chance is enough.','I stay high. I am our outlet.','I stay up front on their centre-backs.','Space behind them! Play me in!'],
+TF:['Hit it long. I win it.',{Su:'I hold it up with my back to goal and lay it off.',At:'I pin their centre-backs so others get space.'},{Su:'I win it in the box and give it to a teammate.',At:'I attack the cross.'},'I stay up. We will need a target.','I stay up front for the clearance.','Send it up to me. I hold it.'],
+P:['I do not help here. I stay on the last man.','I stay on his shoulder and wait.','I am in the box. Just give me one touch.','I stay high and wait for the next one.','I stay up front. That is my deal.','I am already running in behind.'],
+CF:['I stay high, but I come short if we need me.',{Su:'I drop and help create.',At:'I pull into the channel and drag them around.'},{Su:'I combine around the box.',At:'I lead the line and go for goal.'},null,'I do my share up front.','I run into the channel or hold it. Whatever they give me.'],
+PF:['I stay near their centre-backs and keep them busy.',{De:'I stay a bit deeper and help keep the ball.',Su:'I link with a quick pass, then move.',At:'I look for the run in behind.'},{De:'I stay around the box and get ready to press.',Su:'I move around the box and make a nuisance of myself.',At:'I go for the last line and the finish.'},'I am the first defender. I chase the ball now!',{De:'I drop towards midfield and defend from there.',Su:'I chase their centre-backs. No easy passes.',At:'I press, but I stay high.'},'I won it high, or I run in behind.'],
+F9:['I leave the striker spot and come to the ball.','I drop into midfield. Does their centre-back follow me? Either way they have a problem.','I stay outside the box and feed the runners going past me.',null,'I drop onto their deepest midfielder.','I turn and look for the runner.']
+};
+const GROUP_THINK={
+DC:[,,,'I back off and stay compact. I do not dive in.','I hold the line and mark their striker.','I move the line up again.'],
+FB:[,,,'I get back to my flank.','I stay level with the centre-backs and guard my flank.','I get ready to go again on my side.'],
+WB:[,,,'I run back to my flank.','I drop back and guard my flank.','I go again. Up the flank.'],
+DM:[,,,'I get in front of the defence.','I screen the space in front of the centre-backs.','I show for a simple pass.'],
+MC:[,,,'I turn and get back into midfield.','I hold my place in midfield and close the middle.','I look up and support the ball.'],
+MW:[,,,'I get back on my side.','I track back and help my full-back.','I go wide and offer a way out.'],
+AMC:[,,,'I block the pass into midfield.','I stay between their midfield and defence, ready to press.','I turn and look for the striker.'],
+AMW:[,,,'I turn and get back on my side.','I track back a bit and watch their full-back.','I run into the space on my side.'],
+ST:[,,,'I block their easy pass forward.','I stay up front and close off their centre-backs.','I look for the space behind them.']
+};
+if (typeof module!=='undefined') module.exports={THINK,GROUP_THINK};
 </script>
 <script>// Movement engine. A simplified teaching model, not a copy of FM24's match engine (which is closed).
 // Directions follow FM24's role descriptions; distances and timings are this app's estimates.
@@ -892,6 +966,44 @@ function fitOf(tactic,idx,role,duty){
 function reactions(tactic,idx,bx,bu){ const notes=[]; attackTargets(makeTeam(tactic,false),bx,bu,{notes}); return [...new Set(notes.filter(n=>n.who.includes(idx)).map(n=>n.txt))]; }
 
 if (typeof module!=='undefined') module.exports={simulate,analyse,fitOf,reactions,parseForm,PHASES,makeTeam,attackTargets,defendTargets,OPP_FORMS};
+
+// ---- Still picture of one phase: where each role should be, without playing a move.
+const STILL_BALL=[20,47,78,74,34,34];
+function phaseShape(tactic,opp,ph,bu){
+  const A=makeTeam(tactic,false),B=makeTeam(oppTactic(opp),true),vis=!!opp.on,us=ph<=2||ph===5,bx=STILL_BALL[ph],by=uy(bu),notes=[];
+  let a,b,press=[],holder=-1;
+  if(us){
+    b=defendTargets(B,105-bx,-bu);
+    const s=b.X.map(x=>105-x).sort((p,q)=>q-p), won=A.ti.won, ref=ph===5?(won==='co'?bx+34:won==='hs'?bx-4:bx+8):bx;
+    a=attackTargets(A,ref,bu,{notes,front:vis?Math.max(s[1],bx,55):undefined});
+  } else {
+    b=attackTargets(B,105-bx,-bu,{});
+    a=defendTargets(A,bx,bu,{lost:ph===3,opp:vis?b.X.map((x,i)=>[105-x,68-b.Y[i]]):null});
+    press=pickPressers(A,a.X.map((x,i)=>[x,a.Y[i]]),bx,by,ph===3?2:99,false);
+    press.forEach((i,k)=>{ const gx=-bx,gy=34-by,g=hyp(gx,gy)||1,off=3.4+k*1.8,sd=k%2?1:-1; a.X[i]=bx+gx/g*off; a.Y[i]=clamp(by+gy/g*off+(k?sd*3.6:0),2,66); });
+  }
+  const O=b.X.map((x,i)=>[105-x,68-b.Y[i]]), P=a.X.map((x,i)=>[x,a.Y[i]]), near=(L,T)=>L.reduce((m,p,i)=>{ if(T.P[i].grp==='GK') return m; const z=hyp(p[0]-bx,p[1]-by); return z<m[0]?[z,i]:m; },[1e9,-1])[1];
+  let ball=[bx,by]; if(us){ holder=near(P,A); ball=[P[holder][0],P[holder][1]]; } else O[near(O,B)]=[bx,by];
+  for(let n=0;n<8;n++) for(let i=0;i<11;i++) for(let j=i+1;j<11;j++){ const dx=P[i][0]-P[j][0],dy=P[i][1]-P[j][1],z=hyp(dx,dy)||.01; if(z<4.4){ const m=(4.4-z)/2/z; P[i][0]+=dx*m;P[i][1]+=(dy||.1)*m;P[j][0]-=dx*m;P[j][1]-=(dy||.1)*m; } }
+  if(holder>=0) ball=P[holder];
+  return {P,O,ball,holder,press,notes,team:A,us,bu};
+}
+// The selected player's thoughts for that picture.
+function thinkOf(shape,i,ph){
+  const p=shape.team.P[i],ti=shape.team.ti,get=v=>v&&typeof v==='object'?v[p.duty]:v, main=get(THINK[p.role][ph])||(GROUP_THINK[p.grp]||[])[ph]||'', out=[];
+  const pressing=shape.press.includes(i);
+  if(pressing) out.push(ph===3?(ti.lost==='cp'?'I am close, and we counter-press. I hunt the ball right now!':'I am the closest. I go to the ball and slow them down.'):'The ball is near me. I leave my spot and press.');
+  else out.push(main);
+  if(p.grp==='GK') return out;
+  if(ph===3&&!pressing){ if(ti.lost==='rg') out.push('The boss wants us to regroup, so I do not chase.'); else if(ti.lost==='cp') out.push('The nearest ones hunt the ball. I stay close and block a pass.'); }
+  if(ph===5){ if(ti.won==='co') out.push('We counter, so go now!'); else if(ti.won==='hs'&&p.line!=='D') out.push('But we hold shape, so no rush.'); }
+  if(ph===4&&!pressing&&p.side&&shape.bu*p.side<0&&p.line!=='ST') out.push('The ball is on the other side, so I move in a bit.');
+  if(ph===2&&p.pi.fwd===1) out.push('I was told to hold my position, so I stay deeper.');
+  if(ph===2&&p.pi.fwd===2) out.push('I was told to get forward, so I go further.');
+  if(shape.holder===i) out.push('And the ball is with me now.');
+  return out;
+}
+if (typeof module!=='undefined') Object.assign(module.exports,{phaseShape,thinkOf});
 </script>
 <script>// Screens, dragging, playback. Tactic data lives in S; everything shown is drawn from it.
 'use strict';
@@ -903,7 +1015,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const SLOT_N={GK:'Goalkeeper',DL:'Left back',DR:'Right back',DC:'Centre-back',DCL:'Left centre-back',DCR:'Right centre-back',WBL:'Left wing-back',WBR:'Right wing-back',DMC:'Defensive midfield',DMCL:'Left defensive midfield',DMCR:'Right defensive midfield',ML:'Left midfield',MR:'Right midfield',MC:'Central midfield',MCL:'Left central midfield',MCR:'Right central midfield',AML:'Left wing',AMR:'Right wing',AMC:'Attacking midfield',AMCL:'Left attacking midfield',AMCR:'Right attacking midfield',STC:'Striker',STCL:'Left striker',STCR:'Right striker'};
 
 const fresh=(f='4-3-3 DM Wide')=>({form:f,style:'Custom',ment:0,ti:{approach:['out'],lost:'cp',loe:0},slots:parseForm(FORMS[f])});
-const S={tac:fresh(),opp:{on:true,form:'4-4-2',press:0},seed:4,view:'tac',sel:-1,hi:null,speed:1,trails:'one',loop:false};
+const S={tac:fresh(),opp:{on:true,form:'4-4-2',press:0},seed:4,view:'tac',sel:-1,hi:null,speed:1,trails:'one',loop:false,mode:'move',ph:0,bs:-.55};
 let undo=[], sim=null, ghost=null, fit=null, playing=false, t=0, dirty=true;
 
 // ---- Which roles a slot offers right now
@@ -915,9 +1027,10 @@ const allowedPI=slot=>PLAYER.filter(c=>!c.not.includes(SLOTS[slot].grp));
 function validate(slots){ // fixes roles that do not exist in their slot; returns the changed ones
   const ch=[]; slots.forEach((p,i)=>{ const ok=rolesFor(p.slot,slots); if(!ok.includes(p.role)){ const old=p.role; p.role=ok[0]; const du=ROLES[p.role].du; p.duty=du.includes(p.duty)?p.duty:du.includes('Su')?'Su':du[0]; ch.push({i,old}); }
     const keep=allowedPI(p.slot).map(c=>c.k); for(const k in p.pi) if(!keep.includes(k)) delete p.pi[k]; }); return ch; }
-function change(fn,opt={}){ undo.push(clone(S.tac)); if(undo.length>60) undo.shift(); const old=sim&&!opt.noGhost?{sim,sel:S.sel,was:label(S.tac.slots[S.sel])}:null; fn(S.tac); after(); 
-  if(opt.ghost&&old&&S.sel>=0){ run(); ghost={frames:old.sim.frames,marks:old.sim.marks,i:S.sel,was:old.was}; } else if(!opt.keepGhost) ghost=null; render(); }
-function after(){ sim=null; fit=analyse(S.tac); store.set(KEY,{tac:S.tac,opp:S.opp,seed:S.seed}); dirty=true; }
+function change(fn,opt={}){ undo.push(clone(S.tac)); if(undo.length>60) undo.shift(); const old=opt.ghost&&S.sel>=0?{sim:run(),was:label(S.tac.slots[S.sel]),tac:clone(S.tac)}:null; fn(S.tac); after(); 
+  if(opt.ghost&&old&&S.sel>=0){ run(); ghost={frames:old.sim.frames,marks:old.sim.marks,i:S.sel,was:old.was,tac:old.tac}; } else if(!opt.keepGhost) ghost=null; render(); }
+const keep=()=>store.set(KEY,{tac:S.tac,opp:S.opp,seed:S.seed,mode:S.mode});
+function after(){ sim=null; fit=analyse(S.tac); keep(); dirty=true; }
 const label=p=>p?`${p.role} - ${p.duty}`:'';
 function toast(m){ const e=$('toast'); e.textContent=m; e.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('on'),3200); }
 
@@ -1032,7 +1145,26 @@ function pitchLines(){
 }
 const markAt=(M,f)=>M.find(m=>f>=m.f&&f<m.end)||M[M.length-1];
 function trail(F,m,i,upto,col,w,dash){ const a=m.f,b=Math.min(upto===null?m.end-1:upto,F.length-1); if(b<=a) return; cx.beginPath(); for(let f=a;f<=b;f+=2){ const x=px(F[f][i*2]),y=py(F[f][i*2+1]); f===a?cx.moveTo(x,y):cx.lineTo(x,y); } cx.lineTo(px(F[b][i*2]),py(F[b][i*2+1])); cx.strokeStyle=col; cx.lineWidth=w; cx.lineJoin=cx.lineCap='round'; cx.setLineDash(dash||[]); cx.stroke(); cx.setLineDash([]); }
+// ---- Positions view: one still picture per phase
+const shape=(T=S.tac,ph=S.ph)=>phaseShape(T,S.opp,ph,S.bs);
+function drawPos(){
+  const Q=shape(),slots=S.tac.slots,R=Math.max(11.5,Math.min(25,K*2.05)),fam='"Barlow Semi Condensed",Barlow,system-ui,sans-serif'; pitchLines();
+  const disc=(x,y,r,f,s,w)=>{ cx.beginPath(); cx.arc(x,y,r,0,7); if(f){cx.fillStyle=f;cx.fill();} if(s){cx.strokeStyle=s;cx.lineWidth=w;cx.stroke();} };
+  if(S.ph>0&&S.trails!=='off'){ const V=shape(S.tac,S.ph-1); Q.P.forEach((p,i)=>{ const v=V.P[i],x0=px(v[0]),y0=py(v[1]),x1=px(p[0]),y1=py(p[1]),L=Math.hypot(x1-x0,y1-y0),on=i===S.sel; if(L<R*1.8) return; const ux=(x1-x0)/L,uy_=(y1-y0)/L,ex=x1-ux*(R+5),ey=y1-uy_*(R+5),h=on?12:8; cx.strokeStyle=cx.fillStyle=on?'#ffd91a':'rgba(255,255,255,.45)'; cx.lineWidth=on?4:2; cx.lineCap='round'; cx.beginPath(); cx.moveTo(x0,y0); cx.lineTo(ex-ux*h*.7,ey-uy_*h*.7); cx.stroke(); cx.beginPath(); cx.moveTo(ex,ey); cx.lineTo(ex-ux*h-uy_*h*.6,ey-uy_*h+ux*h*.6); cx.lineTo(ex-ux*h+uy_*h*.6,ey-uy_*h-ux*h*.6); cx.fill(); disc(x0,y0,on?5:3,cx.fillStyle); }); }
+  if(ghost){ const g=shape(ghost.tac).P[ghost.i]; cx.setLineDash([5,4]); disc(px(g[0]),py(g[1]),R,'rgba(255,255,255,.3)','#fff',2); cx.setLineDash([]); }
+  if(S.opp.on) Q.O.forEach(o=>disc(px(o[0]),py(o[1]),R*.8,'#14211a','rgba(255,255,255,.75)',1.5));
+  const order=[...slots.keys()].filter(i=>i!==S.sel); if(S.sel>=0) order.push(S.sel);
+  for(const i of order){ const x=px(Q.P[i][0]),y=py(Q.P[i][1]),p=slots[i]; if(Q.holder===i) disc(x,y,R+6,'rgba(255,255,255,.4)'); disc(x,y+2,R,'rgba(0,0,0,.25)'); disc(x,y,R,i===S.sel?'#ffd91a':'#fff',DC[p.duty],3.5); cx.fillStyle='#122218'; cx.font=`700 ${Math.round(R*(p.role.length>2?.78:.9))}px ${fam}`; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText(p.role,x,y+.5); }
+  const b=Q.ball,hx=px(b[0])+(Q.us?R*.95:0),hy=py(b[1])+(Q.us?R*.6:R*.5); disc(hx,hy,R*.38,'#fff','#122218',2);
+  const u=$('bubble'); if(S.sel<0){ u.hidden=true; return; }
+  u.hidden=false; u.textContent=thinkOf(Q,S.sel,S.ph).join(' '); const w=u.offsetWidth,h=u.offsetHeight,x=px(Q.P[S.sel][0]),y=py(Q.P[S.sel][1]),all=[...Q.P,...(S.opp.on?Q.O:[]),b],g=R+8; let best=null;
+  for(const [ax,ay] of [[x-w/2,y-g-h],[x-w/2,y+g],[x+g,y-h/2],[x-g-w,y-h/2],[x+g*.6,y-g-h],[x-g*.6-w,y-g-h],[x+g*.6,y+g],[x-g*.6-w,y+g]]){ const X=Math.max(4,Math.min(W-w-4,ax)),Y=Math.max(4,Math.min(H-h-4,ay)); let c=Math.hypot(X-ax,Y-ay)*.02; if(x>X-R&&x<X+w+R&&y>Y-R&&y<Y+h+R) c+=20; for(const q of all){ const a=px(q[0]),d=py(q[1]); if(a>X-R*.6&&a<X+w+R*.6&&d>Y-R*.6&&d<Y+h+R*.6) c++; } if(!best||c<best.c) best={c,X,Y}; }
+  u.style.left=cv.offsetLeft+best.X+'px'; u.style.top=cv.offsetTop+best.Y+'px';
+}
+function setPhase(n){ S.ph=(n+6)%6; deck(); drawCard(); dirty=true; }
 function draw(){
+  if(S.mode==='pos') return drawPos();
+  $('bubble').hidden=true;
   const M=run(),F=M.frames,ff=t/M.dt,f=Math.min(F.length-1,Math.floor(ff)),g=Math.min(F.length-1,f+1),k=ff-f,at=n=>F[f][n]+(F[g][n]-F[f][n])*k,m=markAt(M.marks,f),slots=S.tac.slots,R=Math.max(11.5,Math.min(24,K*1.95));
   pitchLines();
   if(S.trails==='all') for(let i=1;i<11;i++) if(i!==S.sel) trail(F,m,i,f,'rgba(255,255,255,.4)',2);
@@ -1051,34 +1183,41 @@ function draw(){
   const ev=M.events.filter(e=>e.f<=f&&f-e.f<28).pop(); const tx=ev?ev.txt:''; if($('event').textContent!==tx) $('event').textContent=tx;
   if(Math.floor(t)!==draw.s){ draw.s=Math.floor(t); if(S.sel>=0) drawReact(); }
 }
-function deck(){ const M=run(); $('phases').innerHTML=M.marks.map((m,i)=>`<button data-m="${i}">${PHASES[m.p]}</button>`).join(''); $('scrub').max=M.frames.length-1; draw.p=null;
+function deck(){ const M=run(),pos=S.mode==='pos'; document.body.dataset.mode=S.mode; $('phases').innerHTML=pos?PHASES.map((n,i)=>`<button data-m="${i}" aria-current="${i===S.ph}">${n}</button>`).join(''):M.marks.map((m,i)=>`<button data-m="${i}">${PHASES[m.p]}</button>`).join('');
+  $('mode').innerHTML=[['pos','Positions and thoughts'],['move','Movement']].map(([v,n])=>`<button data-v="${v}" aria-pressed="${S.mode===v}">${n}</button>`).join('');
+  $('bside').innerHTML=[[-.55,'Left'],[0,'Middle'],[.55,'Right']].map(([v,n])=>`<button data-v="${v}" aria-pressed="${S.bs===v}">${n}</button>`).join(''); $('scrub').max=M.frames.length-1; draw.p=null;
   $('btn-play').textContent=playing?'Pause':'Play'; $('btn-loop').setAttribute('aria-pressed',S.loop);
   $('speed').innerHTML=[[.25,'¼×'],[.5,'½×'],[1,'1×'],[2,'2×']].map(([v,n])=>`<button data-v="${v}" aria-pressed="${S.speed===v}">${n}</button>`).join('');
   $('trails').innerHTML=[['one','Selected'],['all','All'],['off','Off']].map(([v,n])=>`<button data-v="${v}" aria-pressed="${S.trails===v}">${n}</button>`).join('');
   $('opp-on').checked=S.opp.on; $('opp-form').innerHTML=Object.keys(OPP_FORMS).map(o=>`<option>${o}</option>`).join(''); $('opp-form').value=S.opp.form; $('opp-press').value=S.opp.press; }
-function ghostText(){ // average place in the final third (or this phase) before and after
+function ghostText(){ if(S.mode==='pos'){ const a=shape(ghost.tac).P[ghost.i],b=shape().P[ghost.i],dx=Math.round(b[0]-a[0]),dw=Math.round(Math.abs(b[1]-34)-Math.abs(a[1]-34)),o=[]; if(Math.abs(dx)>1)o.push(`${Math.abs(dx)} m ${dx>0?'higher':'deeper'}`); if(Math.abs(dw)>1)o.push(`${Math.abs(dw)} m ${dw>0?'wider':'more inside'}`); return `${PHASES[S.ph]}: ${o.length?'he is now '+o.join(' and '):'almost no change'}.`; }
+  // average place in the final third (or this phase) before and after
   const M=run(),m=markAt(M.marks,Math.floor(t/M.dt)),p=m.p,av=(F,k)=>{let x=0,y=0,n=0;for(let f=Math.floor((k.f+k.end)/2);f<k.end;f++){x+=F[f][ghost.i*2];y+=F[f][ghost.i*2+1];n++}return[x/n,y/n]}; const g=ghost.marks.find(x=>x.p===p); if(!g) return '';
   const a=av(ghost.frames,g),b=av(M.frames,m),dx=Math.round(b[0]-a[0]),dw=Math.round(Math.abs(b[1]-34)-Math.abs(a[1]-34)),o=[]; if(Math.abs(dx)>1) o.push(`${Math.abs(dx)} m ${dx>0?'higher':'deeper'}`); if(Math.abs(dw)>1) o.push(`${Math.abs(dw)} m ${dw>0?'wider':'more inside'}`);
   return `${PHASES[p]}: ${o.length?'on average he is now '+o.join(' and '):'almost no change'}.`; }
 function drawCard(){
   const c=$('card'); if(S.sel<0){ c.innerHTML=`<h2>Tap a player</h2><p class="sub">You will see what his role does, and you can change it here to compare. ${fit.links.some(l=>l.l==='clash')?'This tactic has a role clash. See the Tactics screen.':''}</p>`; return; }
-  const p=S.tac.slots[S.sel],R=ROLES[p.role],M=run(),m=markAt(M.marks,Math.floor(t/M.dt)),off=m.p<=2||m.p===5,mine=fit.links.filter(l=>(l.a===S.sel||l.b===S.sel)&&l.l!=='good');
+  const p=S.tac.slots[S.sel],R=ROLES[p.role],M=run(),m=S.mode==='pos'?{p:S.ph}:markAt(M.marks,Math.floor(t/M.dt)),off=m.p<=2||m.p===5,mine=fit.links.filter(l=>(l.a===S.sel||l.b===S.sel)&&l.l!=='good');
   c.innerHTML=`<h2>${R.n}</h2><p class="sub">${SLOT_N[p.slot]}. ${R.dn[p.duty]}</p>
+  ${S.mode==='pos'?`<div class="mind"><h3>In his head: ${PHASES[S.ph]}</h3>${thinkOf(shape(),S.sel,S.ph).join(' ')}</div>`:''}
   <div class="blk"><select id="sim-role" aria-label="Role">${rolesFor(p.slot,S.tac.slots).map(r=>`<option value="${r}" ${r===p.role?'selected':''}>${ROLES[r].n}</option>`).join('')}</select><div style="height:8px"></div>${dutyBtns(p)}</div>
   ${ghost?`<div class="ghost"><b>White dashes: ${ghost.was}</b><p>${ghostText()}</p><button data-clear>Clear comparison</button></div>`:''}
   <div class="blk"><dl><div class="${off?'now':''}"><dt>Off the ball</dt><dd>${R.off}</dd></div><div class="${off?'now':''}"><dt>On the ball</dt><dd>${R.on}</dd></div><div class="${off?'':'now'}"><dt>When you lose it</dt><dd>${R.oop}</dd></div></dl></div>
   <div id="react"></div>${mine.length?`<ul class="fit">${mine.map(l=>`<li><b class="hd"><span class="mark ${l.l}"></span>${l.l==='clash'?'Clash':'Close'}</b><p>${l.why}</p></li>`).join('')}</ul>`:''}`;
   $('sim-role').onchange=e=>{ const r=e.target.value; setRole(r,p.duty); }; drawReact();
 }
-function drawReact(){ const e=$('react'); if(!e) return; const M=run(),f=Math.min(M.frames.length-1,Math.floor(t/M.dt)),q=M.frames[f],off=q.ph<=2||q.ph===5; const L=off?reactions(S.tac,S.sel,q[44],(q[45]-34)/32):[]; const h=L.length?`<div class="blk"><h3>Adjusting to teammates</h3>${L.map(x=>`<p style="font-size:15px">${x}</p>`).join('')}</div>`:''; if(e.dataset.h!==h){ e.dataset.h=h; e.innerHTML=h; } }
+function drawReact(){ const e=$('react'); if(!e) return; const M=run(),f=Math.min(M.frames.length-1,Math.floor(t/M.dt)),q=M.frames[f],off=q.ph<=2||q.ph===5; const L=S.mode==='pos'?[...new Set(shape().notes.filter(n=>n.who.includes(S.sel)).map(n=>n.txt))]:off?reactions(S.tac,S.sel,q[44],(q[45]-34)/32):[]; const h=L.length?`<div class="blk"><h3>Adjusting to teammates</h3>${L.map(x=>`<p style="font-size:15px">${x}</p>`).join('')}</div>`:''; if(e.dataset.h!==h){ e.dataset.h=h; e.innerHTML=h; } }
 $('card').addEventListener('click',e=>{ const b=e.target.closest('[data-duty]'); if(b) setRole(S.tac.slots[S.sel].role,b.dataset.duty); if(e.target.closest('[data-clear]')){ ghost=null; drawCard(); dirty=true; } });
-cv.addEventListener('click',e=>{ const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/K-3,y=(e.clientY-r.top)/K-3,F=run().frames[Math.min(run().frames.length-1,Math.floor(t/.1))]; let b=-1,m=Math.max(4,30/K); for(let i=0;i<11;i++){ const z=Math.hypot(F[i*2]-x,F[i*2+1]-y); if(z<m){m=z;b=i;} } if(b!==S.sel){ S.sel=b; ghost=null; drawCard(); dirty=true; } });
-$('phases').addEventListener('click',e=>{ const b=e.target.closest('[data-m]'); if(b){ t=run().marks[b.dataset.m].f*.1; dirty=true; } });
+cv.addEventListener('click',e=>{ const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/K-3,y=(e.clientY-r.top)/K-3,F=S.mode==='pos'?shape().P.flat():run().frames[Math.min(run().frames.length-1,Math.floor(t/.1))]; let b=-1,m=Math.max(4,30/K); for(let i=0;i<11;i++){ const z=Math.hypot(F[i*2]-x,F[i*2+1]-y); if(z<m){m=z;b=i;} } if(b!==S.sel){ S.sel=b; ghost=null; drawCard(); dirty=true; } });
+$('phases').addEventListener('click',e=>{ const b=e.target.closest('[data-m]'); if(!b) return; if(S.mode==='pos') setPhase(+b.dataset.m); else { t=run().marks[b.dataset.m].f*.1; dirty=true; } });
+$('btn-prev').onclick=()=>setPhase(S.ph-1); $('btn-next').onclick=()=>setPhase(S.ph+1);
+$('bside').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ S.bs=+b.dataset.v; setPhase(S.ph); } };
+$('mode').onclick=e=>{ const b=e.target.closest('[data-v]'); if(!b||b.dataset.v===S.mode) return; if(S.mode==='move'){ S.ph=markAt(run().marks,Math.floor(t/.1)).p; setPlay(false); } S.mode=b.dataset.v; keep(); deck(); size(); drawCard(); };
 $('scrub').addEventListener('input',e=>{ setPlay(false); t=e.target.value*.1; dirty=true; });
 function setPlay(v){ playing=v; $('btn-play').textContent=v?'Pause':'Play'; dirty=true; }
 $('btn-play').onclick=()=>setPlay(!playing);
 $('btn-loop').onclick=()=>{ S.loop=!S.loop; $('btn-loop').setAttribute('aria-pressed',S.loop); };
-$('btn-new').onclick=()=>{ S.seed=S.seed%9999+1; ghost=null; sim=null; t=0; store.set(KEY,{tac:S.tac,opp:S.opp,seed:S.seed}); deck(); setPlay(true); };
+$('btn-new').onclick=()=>{ S.seed=S.seed%9999+1; ghost=null; sim=null; t=0; keep(); deck(); setPlay(true); };
 $('speed').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ S.speed=+b.dataset.v; deck(); dirty=true; } };
 $('trails').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ S.trails=b.dataset.v; deck(); dirty=true; } };
 const oppChange=()=>{ S.opp={on:$('opp-on').checked,form:$('opp-form').value,press:+$('opp-press').value}; ghost=null; after(); deck(); };
@@ -1091,7 +1230,7 @@ let last=0; function tick(now){ const d=Math.min(.1,(now-last)/1000); last=now;
 // ================= SHARED =================
 function render(){ if(!fit) fit=analyse(S.tac); $('btn-undo').disabled=!undo.length; for(const v of ['tac','sim']) $('tab-'+v).setAttribute('aria-pressed',S.view===v); document.body.dataset.view=S.view;
   if(S.view==='tac'){ drawBoard(); drawTeam(); drawSide(); } else { size(); deck(); drawCard(); } dirty=true; }
-function go(v,push=true){ if(S.view!==v&&v==='sim'&&S.sel<0){ const i=S.tac.slots.findIndex(p=>p.role==='IWB'); S.sel=i>=0?i:S.tac.slots.findIndex(p=>SLOTS[p.slot].grp==='MC'); } if(S.view!==v&&v==='tac') S.sel=-1; S.view=v; S.hi=null; if(push) try{ history.replaceState(null,'',v==='sim'?'#simulation':'#tactics'); }catch{} render(); setPlay(v==='sim'&&!matchMedia('(prefers-reduced-motion:reduce)').matches); }
+function go(v,push=true){ if(S.view!==v&&v==='sim'&&S.sel<0){ const i=S.tac.slots.findIndex(p=>p.role==='IWB'); S.sel=i>=0?i:S.tac.slots.findIndex(p=>SLOTS[p.slot].grp==='MC'); } if(S.view!==v&&v==='tac') S.sel=-1; S.view=v; S.hi=null; if(push) try{ history.replaceState(null,'',v==='sim'?'#simulation':'#tactics'); }catch{} render(); setPlay(v==='sim'&&S.mode==='move'&&!matchMedia('(prefers-reduced-motion:reduce)').matches); }
 $('tab-tac').onclick=()=>go('tac'); $('tab-sim').onclick=()=>go('sim');
 addEventListener('hashchange',()=>go(location.hash==='#simulation'?'sim':'tac',false));
 $('btn-undo').onclick=()=>{ if(!undo.length) return; S.tac=undo.pop(); S.hi=null; ghost=null; after(); render(); };
@@ -1115,18 +1254,19 @@ $('btn-saved').onclick=()=>{ let arm=-1; openDlg('Saved tactics',()=>{ const L=s
 $('btn-about').onclick=()=>openDlg('How far to trust this',()=>`<p>This is a teaching model of FM24 roles. FM24's match engine is closed, so nothing here is copied from it and it does not predict results.</p>
   <h3>What follows FM24</h3><ul class="pl"><li>All 45 FM24 roles with their duties, in the slots that offer them. FM26 and FM27 roles are left out.</li><li>The three instruction groups, plus player instructions.</li><li>The FM24 rotations Sports Interactive described: the inverted wing-back pairing with the pivot and taking priority over a libero, the inverted full-back and half-back making a back three, a number ten making room for a runner, and wide forwards staying wider when a midfielder takes their half-space.</li></ul>
   <h3>What is estimated</h3><ul class="pl"><li>Every distance and timing. Trust the pattern, not the metres.</li><li>The clash check. It compares average positions with the ball in seven places.</li><li>Tactical styles are close to FM24's presets, not exact copies.</li><li>FM24 locks or pre-ticks some player instructions for certain roles. Here you can use them all.</li><li>Automatic duty means Defend on Defensive and below, Attack on Attacking and above, and Support in between.</li></ul>
-  <h3>Reading the screens</h3><ul class="pl"><li>Ring and text colour show duty: red Defend, blue Support, green Attack.</li><li>Board lines: thin mint works well, orange dashes get close, thick red clashes.</li><li>In the simulation your team attacks left to right. Changing one player keeps the same random choices, so what differs comes from your change. It can still change who gets the pass.</li></ul>
+  <h3>Positions and thoughts</h3><p>One still picture per phase: where the role should end up, with an arrow from the phase before. The thoughts are written for this app from what each role does. FM24 does not show thoughts or fixed spots like this.</p><h3>Reading the screens</h3><ul class="pl"><li>Ring and text colour show duty: red Defend, blue Support, green Attack.</li><li>Board lines: thin mint works well, orange dashes get close, thick red clashes.</li><li>In the simulation your team attacks left to right. Changing one player keeps the same random choices, so what differs comes from your change. It can still change who gets the pass.</li></ul>
   <p>Not affiliated with Sports Interactive or SEGA.</p>`);
 
 function start(d){ d=d||{}; const kept=store.get(KEY); const src=d.tac?d:kept;
-  if(src&&okTactic(src.tac)){ S.tac=clean(src.tac); if(src.opp&&OPP_FORMS[src.opp.form]) S.opp={on:!!src.opp.on,form:src.opp.form,press:[-1,0,1].includes(src.opp.press)?src.opp.press:0}; if(Number.isInteger(src.seed)) S.seed=src.seed; }
+  if(src&&okTactic(src.tac)){ S.tac=clean(src.tac); if(src.opp&&OPP_FORMS[src.opp.form]) S.opp={on:!!src.opp.on,form:src.opp.form,press:[-1,0,1].includes(src.opp.press)?src.opp.press:0}; if(Number.isInteger(src.seed)) S.seed=src.seed; if(src.mode==='pos') S.mode='pos'; }
+  if([0,1,2,3,4,5].includes(d.ph)) S.ph=d.ph;
   if(d.sel>=0&&d.sel<11) S.sel=d.sel; if(d.t) t=d.t;
   const th=()=>{ const a=document.documentElement.dataset.theme; dark=a?a==='dark':matchMedia('(prefers-color-scheme:dark)').matches; dirty=true; }; th();
   const thObs=new MutationObserver(th); thObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']}); matchMedia('(prefers-color-scheme:dark)').addEventListener('change',th);
   const szObs=new ResizeObserver(()=>{ if(S.view==='sim') size(); }); szObs.observe($('cv'));
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>dirty=true);
   fit=analyse(S.tac); const v=d.view||(location.hash==='#simulation'?'sim':'tac'); const keep=S.sel; go(v,false); if(d.view&&keep!==S.sel){S.sel=keep;render();} requestAnimationFrame(tick); }
-window.claude?.hot?.snapshot(()=>({tac:S.tac,opp:S.opp,seed:S.seed,view:S.view,sel:S.sel,t}));
+window.claude?.hot?.snapshot(()=>({tac:S.tac,opp:S.opp,seed:S.seed,view:S.view,sel:S.sel,t,mode:S.mode,ph:S.ph}));
 if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data??{});
 }
 </script>
