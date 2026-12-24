@@ -49,7 +49,7 @@ select{width:100%;min-height:44px;font-size:16px;padding:0 30px 0 10px;border:1p
 .top nav button[aria-pressed=true]{background:var(--bib);color:var(--bibink);border-color:var(--bib)}
 .acts{display:flex;gap:6px}
 main{flex:1;display:grid;gap:12px;padding:12px 16px 16px;min-height:0}
-body[data-view=tac] #sim,body[data-view=sim] #tac{display:none}
+body:not([data-view=tac]) #tac,body:not([data-view=sim]) #sim,body:not([data-view=map]) #map{display:none}
 .panel{background:var(--panel);border-radius:12px;padding:14px;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .panel h2,dialog h2{font:700 19px/1.2 var(--fs)}
 label{display:block;font-size:14px;font-weight:600;color:var(--soft)}
@@ -131,6 +131,8 @@ canvas{display:block;touch-action:manipulation}
 #bubble[hidden]{display:none}
 .mind{background:var(--bib);color:var(--bibink);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:17px;line-height:1.4;font-weight:600}
 .mind h3{font:700 14px/1.2 var(--fs);margin-bottom:4px}
+#mload{position:absolute;background:var(--panel);color:var(--ink);border-radius:10px;padding:12px 18px;font-weight:600}#mload:empty{display:none}
+.bars{display:grid;gap:7px;margin-top:8px;font-size:15px}.bars div{display:grid;grid-template-columns:104px 1fr 38px;gap:8px;align-items:center}.bars i{height:12px;border-radius:3px;background:var(--su)}.bars b{text-align:right}
 #event{font:700 16px/1.2 var(--fs);margin-left:auto}
 .card h2{margin-bottom:2px}
 .view{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;display:grid;gap:8px}
@@ -157,7 +159,7 @@ dialog::backdrop{background:rgb(6 24 13/.55)}
 @media (min-width:960px) and (orientation:landscape){
   body{overflow:hidden}
   #tac{grid-template-columns:236px minmax(0,1fr) 312px}
-  #sim{grid-template-columns:minmax(0,1fr) 304px}
+  :is(#sim,#map){grid-template-columns:minmax(0,1fr) 304px}
 }
 /* iPad portrait */
 @media (min-width:700px) and (max-width:959.9px),(min-width:960px) and (orientation:portrait){
@@ -167,7 +169,7 @@ dialog::backdrop{background:rgb(6 24 13/.55)}
   #board{height:min(100cqh,158cqw)}
   #tac .side{max-height:max(560px,calc(100dvh - 420px))}
   .picks,.groups{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #sim{grid-template-rows:auto minmax(0,1fr)}
+  :is(#sim,#map){grid-template-rows:auto minmax(0,1fr)}
   .cv{aspect-ratio:111/74}
   .card{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
   .view{border-top:0;border-left:1px solid var(--line);margin:0;padding:0 0 0 20px;align-content:start}
@@ -186,7 +188,7 @@ dialog::backdrop{background:rgb(6 24 13/.55)}
 <body data-view="tac">
 <header class="top">
   <h1>Tactics trainer</h1>
-  <nav aria-label="Screens"><button id="tab-tac" aria-pressed="true">Tactics</button><button id="tab-sim" aria-pressed="false">Simulation</button></nav>
+  <nav aria-label="Screens"><button id="tab-tac" aria-pressed="true">Tactics</button><button id="tab-sim" aria-pressed="false">Simulation</button><button id="tab-map" aria-pressed="false">Match map</button></nav>
   <div class="acts"><button id="btn-undo" disabled>Undo</button><button id="btn-saved">Saved</button><button id="btn-about">About</button></div>
 </header>
 
@@ -229,6 +231,20 @@ dialog::backdrop{background:rgb(6 24 13/.55)}
       <h2 class="moving">Movement trails</h2>
       <div class="seg moving" id="trails" role="group" aria-label="Movement trails"></div>
     </div>
+  </aside>
+</main>
+
+<main id="map">
+  <section class="stage" aria-label="Average positions and passes over one half">
+    <div class="cv" id="mcv"><canvas id="mpitch" aria-label="Average positions with passing lines. Tap a player to see his passes."></canvas><div id="mload" role="status"></div></div>
+    <div class="deck"><div class="ctl">
+      <div class="seg" id="mwhen" role="group" aria-label="Which positions"></div>
+      <div class="seg" id="mlines" role="group" aria-label="Pass lines"></div>
+      <button id="btn-half">Play another half</button>
+    </div></div>
+  </section>
+  <aside class="panel card"><div id="mcard" aria-live="polite"></div>
+    <div class="view"><h2>Opponents</h2><div class="two"><label>Formation<select id="m-form"></select></label><label>Pressing<select id="m-press"><option value="-1">Low</option><option value="0">Medium</option><option value="1">High</option></select></label></div><p class="sub">Always equal in strength. No player has attributes.</p></div>
   </aside>
 </main>
 
@@ -298,9 +314,9 @@ const ROLES = {
   SS:{n:'Shadow Striker',du:['At'],off:'Starts behind the striker and runs beyond him.',on:'Shoots.',oop:'Presses from the front.',dn:{At:'His only duty. Best with a striker who drops.'}},
 
   DLF:{n:'Deep-Lying Forward',du:['Su','At'],off:'Drops off the defence to link with midfield.',on:'Holds it, turns, and passes to runners.',oop:'Blocks passes into midfield.',dn:{Su:'Drops into the space of a number 10.',At:'Links first, then gets into the box.'}},
-  AF:{n:'Advanced Forward',du:['At'],off:'Stays on the last defender and runs into the channels.',on:'Goes straight for goal.',oop:'Stays high as the outlet.',dn:{At:'His only duty. He stretches the pitch.'}},
+  AF:{n:'Advanced Forward',du:['At'],off:'Stays on the last defender and runs into the channels.',on:'Runs at the defence, dribbles past his man, then shoots.',oop:'Stays high as the outlet.',dn:{At:'His only duty. He stretches the pitch.'}},
   TF:{n:'Target Forward',du:['Su','At'],off:'Stays central for long balls. Older games call him Target Man.',on:'Holds it up and lays it off.',oop:'Stays up for the clearance.',dn:{Su:'Wins it and gives it to others.',At:'Pins the centre-backs and attacks crosses.'}},
-  P:{n:'Poacher',du:['At'],off:'Stays on the shoulder of the last man. Takes no part in build-up.',on:'Shoots.',oop:'Stays high.',dn:{At:'His only duty.'}},
+  P:{n:'Poacher',du:['At'],off:'Stays on the shoulder of the last man. Takes no part in build-up.',on:'One touch and a shot. No dribbling, no build-up.',oop:'Stays high.',dn:{At:'His only duty.'}},
   CF:{n:'Complete Forward',du:['Su','At'],off:'Does a bit of everything: drops, runs channels, attacks the box.',on:'Dribbles, creates or shoots.',oop:'Average work.',dn:{Su:'Drops more and creates.',At:'Leads the line.'}},
   PF:{n:'Pressing Forward',du:['De','Su','At'],off:'A working striker who stays busy near their centre-backs.',on:'Simple lay-off, or runs in behind on Attack.',oop:'Your first defender. Chases every centre-back.',dn:{De:'Drops to midfield to defend.',Su:'Presses and links.',At:'Presses and stays on the last line.'}},
   F9:{n:'False Nine',du:['Su'],off:'Leaves the striker spot and drops into midfield.',on:'Turns and feeds runners going past him.',oop:'Drops onto their deepest midfielder.',dn:{Su:'His only duty. Useless without runners beyond him.'}}
@@ -333,18 +349,18 @@ const MOVE = {
   'FB.De':{d:[.04,.1,.15],w:[.82,.8,.74]},'FB.Su':{d:[.1,.3,.46],w:[.86,.88,.88]},'FB.At':{d:[.15,.45,.76],w:[.88,.92,.93]},
   'WB.De':{d:[.08,.22,.34],w:[.9,.9,.88]},'WB.Su':{d:[.15,.4,.6],w:[.92,.94,.94]},'WB.At':{d:[.2,.56,.86],w:[.94,.95,.95]},
   'NFB.De':{d:[.02,.04,.07],w:[.78,.72,.66]},
-  'CWB.Su':{d:[.2,.5,.74],w:[.93,.93,.9],k:{roam:1}},'CWB.At':{d:[.25,.62,.94],w:[.94,.95,.92],k:{roam:1}},
+  'CWB.Su':{d:[.22,.54,.78],w:[.93,.9,.76],k:{roam:1}},'CWB.At':{d:[.27,.66,.98],w:[.94,.9,.74],k:{roam:1}},
   'IWB.De':{d:[.06,.17,.22],w:[.74,.32,.28]},'IWB.Su':{d:[.1,.25,.36],w:[.74,.34,.3]},'IWB.At':{d:[.14,.4,.72],w:[.76,.4,.4]},
   'IFB.De':{d:[0,.01,.04],w:[.5,.46,.44]},
   'DM.De':{d:[.16,.2,.24]},'DM.Su':{d:[.18,.28,.38]},
   'DLP.De':{d:[.13,.22,.28],k:{seek:.3}},'DLP.Su':{d:[.18,.32,.42],k:{seek:.35}},
   'BWM.De':{d:[.18,.24,.3],k:{seek:.12}},'BWM.Su':{d:[.24,.36,.46],k:{seek:.15}},
-  'A.De':{d:[.15,.17,.2]},'HB.De':{d:[-.02,-.01,.02]},
+  'A.De':{d:[.11,.12,.13]},'HB.De':{d:[-.02,-.01,.02]},
   'REG.Su':{d:[.16,.36,.54],k:{seek:.4,roam:1}},'RPM.Su':{d:[.2,.46,.72],k:{seek:.35,roam:1}},
   'SV.Su':{d:[.2,.4,.66],k:{run:.3}},'SV.At':{d:[.22,.52,.88],k:{run:.6}},
-  'CM.De':{d:[.24,.3,.34]},'CM.Su':{d:[.34,.45,.56]},'CM.At':{d:[.4,.62,.88],k:{run:.7}},
+  'CM.De':{d:[.24,.3,.34]},'CM.Su':{d:[.34,.45,.56]},'CM.At':{d:[.4,.62,.95],k:{run:.7}},
   'B2B.Su':{d:[.32,.5,.78],k:{run:.4}},
-  'AP.Su':{d:[.34,.5,.62],k:{seek:.3}},'AP.At':{d:[.44,.68,.84],k:{seek:.1}},
+  'AP.Su':{d:[.34,.5,.62],k:{seek:.3}},'AP.At':{d:[.44,.68,.8],k:{seek:.12}},
   'MEZ.Su':{d:[.36,.58,.74],w:[.42,.52,.52],k:{roam:.6}},'MEZ.At':{d:[.42,.68,.9],w:[.42,.55,.48],k:{run:.6,roam:.6}},
   'CAR.Su':{d:[.3,.4,.48],w:[.45,.56,.58]},
   'WM.De':{d:[.28,.36,.42],w:[.86,.84,.8]},'WM.Su':{d:[.36,.54,.66],w:[.88,.88,.84]},'WM.At':{d:[.44,.7,.86],w:[.9,.9,.86]},
@@ -358,11 +374,11 @@ const MOVE = {
   'AM.Su':{d:[.56,.7,.8]},'AM.At':{d:[.62,.82,.95],k:{run:.6}},
   'T.At':{d:[.58,.76,.88],w:[.5,.4,.34],k:{seek:.25,roam:1.4}},
   'EG.Su':{d:[.6,.7,.74]},'SS.At':{d:[.66,.92,1.04],k:{run:1}},
-  'DLF.Su':{d:[.8,.78,.85],k:{seek:.22}},'DLF.At':{d:[.86,.9,.97],k:{seek:.12,run:.4}},
-  'AF.At':{d:[.97,1,1.04],k:{run:1,ch:1}},'TF.Su':{d:[.9,.9,.93]},'TF.At':{d:[.95,.98,1]},
-  'P.At':{d:[1,1.02,1.05],k:{run:1}},
-  'CF.Su':{d:[.86,.88,.94],k:{seek:.12,ch:.7,roam:.5}},'CF.At':{d:[.93,.97,1.02],k:{run:.7,ch:.7}},
-  'PF.De':{d:[.78,.82,.9]},'PF.Su':{d:[.87,.92,.96],k:{ch:.5}},'PF.At':{d:[.94,1,1.02],k:{run:.7,ch:.7}},
+  'DLF.Su':{d:[.8,.78,.85],k:{seek:.22}},'DLF.At':{d:[.8,.82,.96],k:{seek:.15,run:.4}},
+  'AF.At':{d:[.93,.97,1.02],k:{run:1,ch:1}},'TF.Su':{d:[.87,.86,.89]},'TF.At':{d:[.91,.93,.96]},
+  'P.At':{d:[1,1.03,1.07],k:{run:1}},
+  'CF.Su':{d:[.86,.87,.91],k:{seek:.12,ch:.8,roam:.5}},'CF.At':{d:[.88,.91,1],k:{run:.7,ch:.6,seek:.08}},
+  'PF.De':{d:[.78,.82,.9]},'PF.Su':{d:[.87,.92,.96],k:{ch:.5}},'PF.At':{d:[.96,1,1.02],k:{run:.7,ch:.45}},
   'F9.Su':{d:[.74,.68,.78],k:{seek:.25,roam:.4}}
 };
 
@@ -507,9 +523,9 @@ T:['I wander. If there is space, that is my position.','I float around and look 
 EG:['I stand behind the striker and wait.','I stay here. Everything should go through me.','I stand still outside the box, and the others run around me. I feed them.','I do not chase much.','I stay high and wait for us to win it.','Find me. I am where I always am.'],
 SS:['I wait behind the striker and look for the gap.','When the striker moves, I go past him.','I run beyond the striker and score.','I am near their defence, so I press.','I press from the front.','I run straight in behind.'],
 DLF:[{Su:'I come short to help us get out.',At:'I stay high, but I am ready to come short.'},{Su:'I drop off their centre-back. If he follows, there is a hole behind him.',At:'I link the play first, then I turn and go.'},{Su:'I stay at the edge of the box, hold it, and feed the runners.',At:'My linking job is done. I get in the box.'},null,'I stand in front of their midfielder and block the pass.','I hold it up until help comes.'],
-AF:['I stay on the last defender. That pushes them back.','I watch the ball and get ready to run into the channel.','I run in behind. One chance is enough.','I stay high. I am our outlet.','I stay up front on their centre-backs.','Space behind them! Play me in!'],
+AF:['I stay high, but I show a little to one side so they can find me.','I pull into the channel, the gap beside their centre-back. If he follows me, the middle is open.','I run in behind from the channel, then I take them on and shoot.','I stay high. I am our outlet.','I stay up front on their centre-backs.','Space behind them! Play me in!'],
 TF:['Hit it long. I win it.',{Su:'I hold it up with my back to goal and lay it off.',At:'I pin their centre-backs so others get space.'},{Su:'I win it in the box and give it to a teammate.',At:'I attack the cross.'},'I stay up. We will need a target.','I stay up front for the clearance.','Send it up to me. I hold it.'],
-P:['I do not help here. I stay on the last man.','I stay on his shoulder and wait.','I am in the box. Just give me one touch.','I stay high and wait for the next one.','I stay up front. That is my deal.','I am already running in behind.'],
+P:['I do not help here. I stay in the middle, on the last man.','I stay central on his shoulder and wait. I do not go wide.','I am in the box. Just give me one touch.','I stay high and wait for the next one.','I stay up front. That is my deal.','I am already running in behind.'],
 CF:['I stay high, but I come short if we need me.',{Su:'I drop and help create.',At:'I pull into the channel and drag them around.'},{Su:'I combine around the box.',At:'I lead the line and go for goal.'},null,'I do my share up front.','I run into the channel or hold it. Whatever they give me.'],
 PF:['I stay near their centre-backs and keep them busy.',{De:'I stay a bit deeper and help keep the ball.',Su:'I link with a quick pass, then move.',At:'I look for the run in behind.'},{De:'I stay around the box and get ready to press.',Su:'I move around the box and make a nuisance of myself.',At:'I go for the last line and the finish.'},'I am the first defender. I chase the ball now!',{De:'I drop towards midfield and defend from there.',Su:'I chase their centre-backs. No easy passes.',At:'I press, but I stay high.'},'I won it high, or I run in behind.'],
 F9:['I leave the striker spot and come to the ball.','I drop into midfield. Does their centre-back follow me? Either way they have a problem.','I stay outside the box and feed the runners going past me.',null,'I drop onto their deepest midfielder.','I turn and look for the runner.']
@@ -650,10 +666,11 @@ function attackTargets(T,bx,bu,o={}){
       const roam=((p.k.roam||0)+(p.pi.rom?1:0)+(centre?0:.35)+T.free*(centre?.05:.45))*1;
       const r=Math.max(0,roam);
       x+=r*2.6*Math.sin(t*.55+a); u+=r*.085*Math.sin(t*.43+b);
-      if((p.k.ch||p.pi.chn)&&high>.2) u+=.24*Math.max(p.k.ch||0,p.pi.chn?1:0)*Math.sin(t*.62+b);
+      if((p.k.ch||p.pi.chn)&&high>.2) u+=.36*Math.max(p.k.ch||0,p.pi.chn?1:0)*Math.sin(t*.62+b);
       const run=(p.k.run||0)*(T.has('approach','space')?1.6:1)*high;
       if(run){ const s=Math.sin(t*.95+a); if(s>.35) x+=run*(s-.35)*7; }
     }
+    if(o.still&&(p.k.ch||p.pi.chn)&&!p.pi.none) u+=.36*Math.max(p.k.ch||0,p.pi.chn?1:0)*(.35+.65*clamp((bx-20)/25,0,1))*(p.side||(bu<0?-1:1)); // channel on the ball side
     let y=uy(clamp(u,-.97,.97));
     // playmakers and link forwards come to the ball
     const seek=(p.k.seek||0);
@@ -684,7 +701,7 @@ function defendTargets(T,bx,bu,o={}){
       if(['T','RMD','EG'].includes(p.role)) d+=.14;
       if(['A','HB'].includes(p.role)) d-=.05;
       if(['DW','WM'].includes(p.role)) d-=.06;
-      if(p.key==='PF.De'||p.role==='F9') d-=.16;
+      if(p.key==='PF.De'||p.role==='F9') d-=.16; if(p.role==='P') d+=.1; if(p.key==='PF.At') d-=.09;
     }
     let u=p.u0;
     if(p.grp==='AMW'||p.grp==='MW') u*=.92;
@@ -735,7 +752,7 @@ function simulate(tactic,opp,seed){
   const A=makeTeam(tactic,false), B=makeTeam(oppTactic(opp),true), vis=!!opp.on;
   const own=(T,x,y)=>T.flip?[105-x,68-y]:[x,y];
   const S=[A,B].map(T=>({T,x:new Array(11),y:new Array(11),vx:new Array(11).fill(0),vy:new Array(11).fill(0)}));
-  const frames=[],events=[],marks=[];
+  const frames=[],events=[],marks=[],log=[];
   const ball={x:6,y:34,z:0,own:null,fly:null};
   // kick-off picture: our keeper has the ball
   const gkA=A.P.findIndex(p=>p.grp==='GK'), gkB=B.P.findIndex(p=>p.grp==='GK');
@@ -757,16 +774,16 @@ function simulate(tactic,opp,seed){
 
   function choose(si,i){
     const T=S[si].T, me=own(T,S[si].x[i],S[si].y[i]), p=T.P[i], cares=si===1||vis;
-    const press=clamp(phaseT/9,0,1.6), pref=15+T.pass*(T.pass<0?2.6:4.2)+(p.pi.pas===1?-6:p.pi.pas===2?9:0), strict=.028+(T.pass<0?-T.pass*.012:0)+(p.pi.pas===1?.03:0);
+    const press=clamp(phaseT/9,0,si===0&&phase<2?3:1.6), pref=15+T.pass*(T.pass<0?2.6:4.2)+(p.pi.pas===1?-6:p.pi.pas===2?9:0), strict=.028+(T.pass<0?-T.pass*.012:0)+(p.pi.pas===1?.03:0);
     let best=-1,bs=-1e9;
     for(const q of T.P){ const j=q.i; if(j===i) continue;
       const c=own(T,S[si].x[j],S[si].y[j]), dx=c[0]-me[0], z=hyp(dx,c[1]-me[1]);
       if(z<5||z>62) continue;
-      const fwd=si===0?.022+.03*press+T.ment*.003:phase===3?.02:phaseT<4.5?-.006:.012+.03*clamp((phaseT-4.5)/6,0,1);
+      const fwd=si===0?(phase===0?.004+.024*press:phase===1?.004+.026*press:.022+.03*press)+T.ment*.003+Math.max(0,T.pass)*.005:phase===3?.02:phaseT<4.5?-.006:.012+.03*clamp((phaseT-4.5)/6,0,1);
       let s=dx*fwd+(rnd(seed,step,j)-.5)*.55;
       s-=Math.abs(z-pref)*strict; if(z>30) s-=(z-30)*.045*(T.pass>=2||p.pi.pas===2||p.role==='NCB'?.35:1);
       if(q.pm) s+=.5; if(j===prev[0]) s-=.95; if(j===prev[1]) s-=.45;
-      if(q.grp==='GK') s-=1.3;
+      if(q.grp==='GK') s-=1.3; if(q.role==='P'&&phase<2&&si===0) s-=.8;
       if(si===0&&phase===0&&T.has('approach','out')&&z>26) s-=.8;
       const u=yu(c[1]);
       if(T.has('focus','l')&&u<-.4) s+=.6; if(T.has('focus','r')&&u>.4) s+=.6; if(T.has('focus','m')&&Math.abs(u)<.4) s+=.5;
@@ -777,7 +794,9 @@ function simulate(tactic,opp,seed){
       const quick=clamp((T.pass-1)*.3+(p.pi.pas===2?.35:0)+(T.has('approach','space')?.15:0)+T.tempo*.05,0,.9);
       if(si===0&&phase===0&&c[0]>45) s-=(c[0]-45)*.07*(1-quick)*clamp(1.3-phaseT/12,.2,1);
       if(si===0&&phase===1&&c[0]>62) s-=(c[0]-62)*.08*(1-quick)*(inPhase<2?1.4:clamp(1.3-phaseT/9,0,1));
-      if(p.grp==='GK'&&z>22) s-=(z-22)*.06*(1-quick);
+      if(p.grp==='GK'&&z>22) s-=(z-22)*.09*(1-quick);
+      // the free man: nobody close to him, so the ball can go there safely
+      if(si===0){ let fr=12; if(vis){ const O=S[1]; for(let k=0;k<11;k++) fr=Math.min(fr,hyp(O.x[k]-S[0].x[j],O.y[k]-S[0].y[j])); } s+=clamp((fr-4)/8,-.3,1)*(phase===2?.35:.6); }
       if(si===0&&phase===2&&c[0]<55) s-=.9;
       if(si===0&&phase===5&&T.ti.won==='co') s+=dx*.03; if(si===0&&phase===5&&T.ti.won==='hs') s-=Math.max(0,dx)*.03;
       if(s>bs){bs=s;best=j;} }
@@ -794,6 +813,7 @@ function simulate(tactic,opp,seed){
     return c[Math.floor(rnd(seed,3,7)*c.length)];
   }
   function kick(si,i,j,lead=0,kind='pass'){
+    if(si===0) log.push([i,j]);
     const M=S[si],T=M.T; let tx=M.x[j],ty=M.y[j]; const z=hyp(tx-M.x[i],ty-M.y[i]), v=z>32?20:15+z*.12, tm=z/v;
     const dir=T.flip?-1:1; tx+=clamp(M.vx[j]*tm,-7,7)+dir*lead; ty+=clamp(M.vy[j]*tm,-6,6);
     tx=clamp(tx,2,103); ty=clamp(ty,2,66);
@@ -872,7 +892,7 @@ function simulate(tactic,opp,seed){
         if(si===0&&f===0) hold=0;
         let done=false;
         // no move may stall: unusual shapes give the ball away after a while
-        if((si===0&&phase<5&&phaseT>(phase===2?19:15))||(si===1&&phaseT>20)){ const j=choose(si,i),k=j<0?i:j; lose(si,si?'Ball won back':'Pass cut out',lerp(S[si].x[i],S[si].x[k],.6),lerp(S[si].y[i],S[si].y[k],.6)); done=true; }
+        if((si===0&&phase<5&&phaseT>(phase===2?19:26))||(si===1&&phaseT>20)){ const j=choose(si,i),k=j<0?i:j; lose(si,si?'Ball won back':'Pass cut out',lerp(S[si].x[i],S[si].x[k],.6),lerp(S[si].y[i],S[si].y[k],.6)); done=true; }
         if(!done&&si===0&&phase===2){
           const box=T.has('final','box'), sight=T.has('final','shoot'), early=T.has('final','early');
           const sx=(box?92:sight?76:85)+(p.pi.sho===1?9:p.pi.sho===2?-9:0), wide=Math.abs(u)>.52;
@@ -897,7 +917,7 @@ function simulate(tactic,opp,seed){
     if(phase===5&&phaseT>7) break;
   }
   marks.forEach((m,k)=>m.end=k+1<marks.length?marks[k+1].f:frames.length);
-  return {frames,marks,events,dt:DT};
+  return {frames,marks,events,log,dt:DT};
 }
 
 const OPP_FORMS={'4-4-2':'4-4-2','4-3-3':'4-3-3 DM Wide','4-2-3-1':'4-2-3-1 Wide','4-1-4-1':'4-1-4-1 DM Wide','3-4-2-1':'3-4-2-1 DM','5-3-2':'5-3-2 WB','5-4-1':'5-4-1'};
@@ -975,7 +995,7 @@ function phaseShape(tactic,opp,ph,bu){
   if(us){
     b=defendTargets(B,105-bx,-bu);
     const s=b.X.map(x=>105-x).sort((p,q)=>q-p), won=A.ti.won, ref=ph===5?(won==='co'?bx+34:won==='hs'?bx-4:bx+8):bx;
-    a=attackTargets(A,ref,bu,{notes,front:vis?Math.max(s[1],bx,55):undefined});
+    a=attackTargets(A,ref,bu,{notes,still:1,front:vis?Math.max(s[1],bx,55):undefined});
   } else {
     b=attackTargets(B,105-bx,-bu,{});
     a=defendTargets(A,bx,bu,{lost:ph===3,opp:vis?b.X.map((x,i)=>[105-x,68-b.Y[i]]):null});
@@ -985,6 +1005,7 @@ function phaseShape(tactic,opp,ph,bu){
   const O=b.X.map((x,i)=>[105-x,68-b.Y[i]]), P=a.X.map((x,i)=>[x,a.Y[i]]), near=(L,T)=>L.reduce((m,p,i)=>{ if(T.P[i].grp==='GK') return m; const z=hyp(p[0]-bx,p[1]-by); return z<m[0]?[z,i]:m; },[1e9,-1])[1];
   let ball=[bx,by]; if(us){ holder=near(P,A); ball=[P[holder][0],P[holder][1]]; } else O[near(O,B)]=[bx,by];
   for(let n=0;n<8;n++) for(let i=0;i<11;i++) for(let j=i+1;j<11;j++){ const dx=P[i][0]-P[j][0],dy=P[i][1]-P[j][1],z=hyp(dx,dy)||.01; if(z<4.4){ const m=(4.4-z)/2/z; P[i][0]+=dx*m;P[i][1]+=(dy||.1)*m;P[j][0]-=dx*m;P[j][1]-=(dy||.1)*m; } }
+  for(const q of P){ q[0]=clamp(q[0],2,103); q[1]=clamp(q[1],2,66); }
   if(holder>=0) ball=P[holder];
   return {P,O,ball,holder,press,notes,team:A,us,bu};
 }
@@ -1004,6 +1025,22 @@ function thinkOf(shape,i,ph){
   return out;
 }
 if (typeof module!=='undefined') Object.assign(module.exports,{phaseShape,thinkOf});
+
+// ---- One half: plays many moves against equal opponents and adds up positions and passes.
+const HALF_PLAY=27*60; // seconds of ball in play in a 45-minute half (estimate)
+function newHalf(){ return {sec:0,k:0,n:0,own:0,pos:[0,1].map(()=>Array.from({length:11},()=>[0,0,0])),pass:Array.from({length:11},()=>new Array(11).fill(0))}; }
+function addMove(h,tactic,opp,seed){
+  const r=simulate(tactic,{...opp,on:true},seed*1000+h.k++); h.sec+=r.frames.length*DT;
+  r.frames.forEach((f,n)=>{ if(n%3) return; const w=f.ph<=2||f.ph===5?0:1; if(!w) h.own++; h.n++; for(let i=0;i<11;i++){ const q=h.pos[w][i]; q[0]+=f[i*2]; q[1]+=f[i*2+1]; q[2]++; } });
+  for(const [a,b] of r.log) h.pass[a][b]++;
+  return h.sec>=HALF_PLAY;
+}
+function readHalf(h){
+  const P=h.pos.map(w=>w.map(q=>[q[0]/q[2],q[1]/q[2]])), made=h.pass.map(r=>r.reduce((a,b)=>a+b,0)), got=h.pass.map((_,j)=>h.pass.reduce((a,r)=>a+r[j],0)), pairs=[];
+  for(let a=0;a<11;a++) for(let b=a+1;b<11;b++){ const n=h.pass[a][b]+h.pass[b][a]; if(n) pairs.push({a,b,n}); }
+  pairs.sort((x,y)=>y.n-x.n); return {P,made,got,pairs,total:made.reduce((a,b)=>a+b,0),ball:h.own/h.n,pass:h.pass};
+}
+if (typeof module!=='undefined') Object.assign(module.exports,{newHalf,addMove,readHalf});
 </script>
 <script>// Screens, dragging, playback. Tactic data lives in S; everything shown is drawn from it.
 'use strict';
@@ -1129,10 +1166,10 @@ $('side').addEventListener('click',e=>{ const q=s=>e.target.closest(s); let b;
 function setRole(r,d){ change(T=>{ const p=T.slots[S.sel]; p.role=r; p.duty=ROLES[r].du.includes(d)?d:ROLES[r].du.includes('Su')?'Su':ROLES[r].du[0]; },{ghost:S.view==='sim'}); }
 
 // ================= SIMULATION SCREEN =================
-const cv=$('pitch'),cx=cv.getContext('2d'); let W=0,H=0,K=1;
+const cv=$('pitch'); let cx=cv.getContext('2d'); let W=0,H=0,K=1;
 const px=x=>(x+3)*K, py=y=>(y+3)*K;
 function run(){ if(!sim) sim=simulate(S.tac,S.opp,S.seed); t=Math.min(t,(sim.frames.length-1)*sim.dt); return sim; }
-function size(){ const b=$('cv').getBoundingClientRect(); if(!b.width||!b.height) return; K=Math.min(b.width/111,b.height/74); W=111*K; H=74*K; const d=Math.min(3,devicePixelRatio||1); cv.width=Math.round(W*d); cv.height=Math.round(H*d); cv.style.width=W+'px'; cv.style.height=H+'px'; cx.setTransform(d,0,0,d,0,0); dirty=true; }
+function size(){ const map=S.view==='map',cv=$(map?'mpitch':'pitch'),b=$(map?'mcv':'cv').getBoundingClientRect(); cx=cv.getContext('2d'); if(!b.width||!b.height) return; K=Math.min(b.width/111,b.height/74); W=111*K; H=74*K; const d=Math.min(3,devicePixelRatio||1); cv.width=Math.round(W*d); cv.height=Math.round(H*d); cv.style.width=W+'px'; cv.style.height=H+'px'; cx.setTransform(d,0,0,d,0,0); dirty=true; }
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const DC={De:'#e0483c',St:'#e0483c',Co:'#e0483c',Su:'#3f82ea',At:'#22b457',Au:'#8a978f'};
 let dark=false;
@@ -1201,7 +1238,7 @@ function drawCard(){
   c.innerHTML=`<h2>${R.n}</h2><p class="sub">${SLOT_N[p.slot]}. ${R.dn[p.duty]}</p>
   ${S.mode==='pos'?`<div class="mind"><h3>In his head: ${PHASES[S.ph]}</h3>${thinkOf(shape(),S.sel,S.ph).join(' ')}</div>`:''}
   <div class="blk"><select id="sim-role" aria-label="Role">${rolesFor(p.slot,S.tac.slots).map(r=>`<option value="${r}" ${r===p.role?'selected':''}>${ROLES[r].n}</option>`).join('')}</select><div style="height:8px"></div>${dutyBtns(p)}</div>
-  ${ghost?`<div class="ghost"><b>White dashes: ${ghost.was}</b><p>${ghostText()}</p><button data-clear>Clear comparison</button></div>`:''}
+  ${ghost?`<div class="ghost"><b>White dashes: ${ghost.was}</b><p>${ghostText()}</p>${ghost.tac.slots[ghost.i].role!==p.role?`<p><b>On the ball, ${ghost.tac.slots[ghost.i].role}:</b> ${ROLES[ghost.tac.slots[ghost.i].role].on}</p><p><b>On the ball, ${p.role}:</b> ${R.on}</p>`:''}<button data-clear>Clear comparison</button></div>`:''}
   <div class="blk"><dl><div class="${off?'now':''}"><dt>Off the ball</dt><dd>${R.off}</dd></div><div class="${off?'now':''}"><dt>On the ball</dt><dd>${R.on}</dd></div><div class="${off?'':'now'}"><dt>When you lose it</dt><dd>${R.oop}</dd></div></dl></div>
   <div id="react"></div>${mine.length?`<ul class="fit">${mine.map(l=>`<li><b class="hd"><span class="mark ${l.l}"></span>${l.l==='clash'?'Clash':'Close'}</b><p>${l.why}</p></li>`).join('')}</ul>`:''}`;
   $('sim-role').onchange=e=>{ const r=e.target.value; setRole(r,p.duty); }; drawReact();
@@ -1225,14 +1262,42 @@ for(const id of ['opp-on','opp-form','opp-press']) $(id).onchange=oppChange;
 
 let last=0; function tick(now){ const d=Math.min(.1,(now-last)/1000); last=now;
   if(S.view==='sim'){ if(playing){ const M=run(),n=(M.frames.length-1)*M.dt; if(S.loop){ const m=markAt(M.marks,Math.floor(t/M.dt)); t+=d*S.speed; if(t>=(m.end-1)*M.dt) t=m.f*M.dt; } else { t+=d*S.speed; if(t>=n) t=0; } dirty=true; } if(dirty&&W){ dirty=false; draw(); } }
+  else if(S.view==='map'&&dirty&&W){ dirty=false; drawMap(); }
   requestAnimationFrame(tick); }
 
+// ================= MATCH MAP SCREEN =================
+let half=null, hKey='', hSeed=1, hJob=0; const M_={w:0,l:'main'};
+const mapKey=()=>JSON.stringify([S.tac.slots,S.tac.ti,S.tac.ment,S.opp.form,S.opp.press,hSeed]);
+function playHalf(){ const k=mapKey(); if(k===hKey&&half) return; const job=++hJob,h=newHalf(),tac=clone(S.tac),opp={...S.opp}; half=null; hKey=k; $('mload').textContent='Playing 45 minutes…'; $('mcard').innerHTML='';
+  const go_=()=>{ if(job!==hJob) return; const t0=performance.now(); let end=false; while(!end&&performance.now()-t0<40) end=addMove(h,tac,opp,hSeed); if(!end){ $('mload').textContent=`Playing 45 minutes… ${Math.min(45,Math.round(h.sec/HALF_PLAY*45))}'`; setTimeout(go_,0); } else { half=readHalf(h); $('mload').textContent=''; drawMapCard(); dirty=true; } }; setTimeout(go_,20); }
+function drawMapDeck(){ $('mwhen').innerHTML=[[0,'With the ball'],[1,'Without the ball']].map(([v,n])=>`<button data-v="${v}" aria-pressed="${M_.w===v}">${n}</button>`).join('');
+  $('mlines').innerHTML=[['main','Main passes'],['all','All passes'],['off','No lines']].map(([v,n])=>`<button data-v="${v}" aria-pressed="${M_.l===v}">${n}</button>`).join('');
+  $('m-form').innerHTML=Object.keys(OPP_FORMS).map(o=>`<option>${o}</option>`).join(''); $('m-form').value=S.opp.form; $('m-press').value=S.opp.press; }
+function drawMap(){
+  pitchLines(); if(!half) return; const P=half.P[M_.w],R0=Math.max(11.5,Math.min(24,K*1.9)),top=half.pairs[0].n,touch=half.got.map((g,i)=>g+half.made[i]),mt=Math.max(...touch),rad=i=>R0*(.85+.45*touch[i]/mt),s=S.sel;
+  if(M_.l!=='off'&&M_.w===0) for(const q of half.pairs.slice().reverse()){ const mine=s>=0&&(q.a===s||q.b===s); if(s>=0?!mine||(M_.l==='main'&&q.n<2):M_.l==='main'&&q.n<top*.25) continue; cx.beginPath(); cx.moveTo(px(P[q.a][0]),py(P[q.a][1])); cx.lineTo(px(P[q.b][0]),py(P[q.b][1])); cx.lineCap='round'; cx.lineWidth=1.5+q.n/top*K*1.05; cx.strokeStyle=mine?'rgba(255,217,26,.85)':`rgba(255,255,255,${.3+.55*q.n/top})`; cx.stroke(); }
+  S.tac.slots.forEach((p,i)=>{ const x=px(P[i][0]),y=py(P[i][1]),r=rad(i); cx.beginPath(); cx.arc(x,y,r,0,7); cx.fillStyle=i===s?'#ffd91a':'#fff'; cx.fill(); cx.lineWidth=3.5; cx.strokeStyle=DC[p.duty]; cx.stroke(); cx.fillStyle='#122218'; cx.font=`700 ${Math.round(r*(p.role.length>2?.74:.86))}px "Barlow Semi Condensed",Barlow,system-ui,sans-serif`; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText(p.role,x,y+.5); });
+}
+function drawMapCard(){ const c=$('mcard'); if(!half){ c.innerHTML=''; return; } const sl=S.tac.slots,nm=i=>`${sl[i].role} (${sl[i].slot})`,bars=L=>{ const m=Math.max(1,...L.map(x=>x[1])); return `<div class="bars">${L.map(([n,v,u])=>`<div><span>${n}</span><i style="width:${v/m*100}%"></i><b>${v}${u||''}</b></div>`).join('')}</div>`; };
+  const i=S.sel;
+  if(i>=0){ const to=half.pass[i].map((n,j)=>[nm(j),n]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,4),fr=half.pass.map((r,j)=>[nm(j),r[i]]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,4),a=half.P[0][i],b=half.P[1][i],d=Math.round(a[0]-b[0]),w=Math.round(Math.abs(a[1]-34)-Math.abs(b[1]-34));
+    c.innerHTML=`<div class="ph"><div><h2>${ROLES[sl[i].role].n}</h2><p class="sub">${SLOT_N[sl[i].slot]}, ${DUTY[sl[i].duty]}</p></div><button data-team>Team</button></div><div class="blk"><dl><div><dt>${half.made[i]} passes made, ${half.got[i]} received</dt><dd>${Math.round((half.made[i]+half.got[i])/half.total/2*100)}% of the team's passing goes through him.</dd></div><div><dt>With the ball</dt><dd>On average ${Math.abs(d)<2?'at the same height':Math.abs(d)+' m '+(d>0?'higher':'deeper')}${Math.abs(w)>1?' and '+Math.abs(w)+' m '+(w>0?'wider':'more inside'):''} than without it.</dd></div></dl></div>${to.length?`<div class="blk"><h3>He passes to</h3>${bars(to)}</div>`:''}${fr.length?`<div class="blk"><h3>He gets it from</h3>${bars(fr)}</div>`:''}`; return; }
+  const zone=[0,0,0]; half.got.forEach((g,j)=>{ const y=half.P[0][j][1]; zone[y<24?0:y>44?2:1]+=g; }); const z=zone.reduce((a,b)=>a+b,0),t=half.got.map((g,j)=>[j,g+half.made[j]]).filter(x=>sl[x[0]].slot!=='GK').sort((a,b)=>b[1]-a[1]),lo=t[t.length-1],p=half.pairs.filter(q=>sl[q.a].slot!=='GK'&&sl[q.b].slot!=='GK')[0],zi=zone.indexOf(Math.max(...zone));
+  c.innerHTML=`<h2>Expected first half</h2><p class="sub">Bigger circle: more involved. Thicker line: more passes. Tap a player for his own passes.</p><div class="blk"><dl><div><dt>Main hub: ${nm(t[0][0])}</dt><dd>He makes or receives more passes than any other outfield player.</dd></div><div><dt>Favourite link: ${nm(p.a)} and ${nm(p.b)}</dt><dd>${p.n} passes between them.</dd></div><div><dt>Least involved: ${nm(lo[0])}</dt><dd>${['P','AF','SS','RMD','TF'].includes(sl[lo[0]].role)?'Normal for this role. He waits for the final pass.':'If you want him in the game, use Focus Play on his side or give him a role that comes to the ball.'}</dd></div></dl></div><div class="blk"><h3>Who receives the ball</h3>${bars([['Left side',Math.round(zone[0]/z*100),'%'],['Middle',Math.round(zone[1]/z*100),'%'],['Right side',Math.round(zone[2]/z*100),'%']])}</div><p class="sub">${half.total} passes in the model, from about 27 minutes of ball in play.</p>`; }
+$('mpitch').addEventListener('click',e=>{ if(!half) return; const r=$('mpitch').getBoundingClientRect(),x=(e.clientX-r.left)/K-3,y=(e.clientY-r.top)/K-3; let b=-1,m=Math.max(4,30/K); half.P[M_.w].forEach((q,i)=>{ const z=Math.hypot(q[0]-x,q[1]-y); if(z<m){m=z;b=i;} }); S.sel=b===S.sel?-1:b; drawMapCard(); dirty=true; });
+$('mcard').addEventListener('click',e=>{ if(e.target.closest('[data-team]')){ S.sel=-1; drawMapCard(); dirty=true; } });
+$('mwhen').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ M_.w=+b.dataset.v; drawMapDeck(); dirty=true; } };
+$('mlines').onclick=e=>{ const b=e.target.closest('[data-v]'); if(b){ M_.l=b.dataset.v; drawMapDeck(); dirty=true; } };
+$('btn-half').onclick=()=>{ hSeed++; playHalf(); dirty=true; };
+for(const id of ['m-form','m-press']) $(id).onchange=()=>{ S.opp={...S.opp,form:$('m-form').value,press:+$('m-press').value}; ghost=null; after(); playHalf(); };
+
 // ================= SHARED =================
-function render(){ if(!fit) fit=analyse(S.tac); $('btn-undo').disabled=!undo.length; for(const v of ['tac','sim']) $('tab-'+v).setAttribute('aria-pressed',S.view===v); document.body.dataset.view=S.view;
-  if(S.view==='tac'){ drawBoard(); drawTeam(); drawSide(); } else { size(); deck(); drawCard(); } dirty=true; }
-function go(v,push=true){ if(S.view!==v&&v==='sim'&&S.sel<0){ const i=S.tac.slots.findIndex(p=>p.role==='IWB'); S.sel=i>=0?i:S.tac.slots.findIndex(p=>SLOTS[p.slot].grp==='MC'); } if(S.view!==v&&v==='tac') S.sel=-1; S.view=v; S.hi=null; if(push) try{ history.replaceState(null,'',v==='sim'?'#simulation':'#tactics'); }catch{} render(); setPlay(v==='sim'&&S.mode==='move'&&!matchMedia('(prefers-reduced-motion:reduce)').matches); }
-$('tab-tac').onclick=()=>go('tac'); $('tab-sim').onclick=()=>go('sim');
-addEventListener('hashchange',()=>go(location.hash==='#simulation'?'sim':'tac',false));
+function render(){ if(!fit) fit=analyse(S.tac); $('btn-undo').disabled=!undo.length; for(const v of ['tac','sim','map']) $('tab-'+v).setAttribute('aria-pressed',S.view===v); document.body.dataset.view=S.view;
+  if(S.view==='tac'){ drawBoard(); drawTeam(); drawSide(); } else if(S.view==='map'){ size(); drawMapDeck(); playHalf(); drawMapCard(); } else { size(); deck(); drawCard(); } dirty=true; }
+function go(v,push=true){ if(S.view!==v&&v==='sim'&&S.sel<0){ const i=S.tac.slots.findIndex(p=>p.role==='IWB'); S.sel=i>=0?i:S.tac.slots.findIndex(p=>SLOTS[p.slot].grp==='MC'); } if(S.view!==v&&v!=='sim') S.sel=-1; S.view=v; S.hi=null; if(push) try{ history.replaceState(null,'',{sim:'#simulation',map:'#match-map',tac:'#tactics'}[v]); }catch{} render(); setPlay(v==='sim'&&S.mode==='move'&&!matchMedia('(prefers-reduced-motion:reduce)').matches); }
+$('tab-tac').onclick=()=>go('tac'); $('tab-sim').onclick=()=>go('sim'); $('tab-map').onclick=()=>go('map');
+const fromHash=()=>({'#simulation':'sim','#match-map':'map'}[location.hash]||'tac');
+addEventListener('hashchange',()=>go(fromHash(),false));
 $('btn-undo').onclick=()=>{ if(!undo.length) return; S.tac=undo.pop(); S.hi=null; ghost=null; after(); render(); };
 const dlg=$('dlg'); let dBody=null,dClick=null;
 function openDlg(title,body,click){ $('dlg-t').textContent=title; dBody=body; dClick=click; $('dlg-b').innerHTML=body(); dlg.scrollTop=0; if(!dlg.open) dlg.showModal(); }
@@ -1247,14 +1312,14 @@ $('btn-saved').onclick=()=>{ let arm=-1; openDlg('Saved tactics',()=>{ const L=s
     <h3>Move a tactic to another device</h3><p>Copy the code here, then paste it on the other device and press Load code.</p><textarea id="code" aria-label="Tactic code"></textarea><div class="row"><button data-copy>Copy current as code</button><button data-paste>Load code</button></div>`; },
   e=>{ const q=s=>e.target.closest(s); let b; const L=store.get(SAVES)||[];
     if(q('[data-save]')){ const n=$('sv-name').value.trim()||S.tac.form+' '+(L.length+1); L.unshift({n,tac:clone(S.tac)}); toast(store.set(SAVES,L)?`Saved "${n}".`:'This browser blocked saving. Use the code below instead.'); return true; }
-    if(b=q('[data-load]')){ const o=L[b.dataset.load]; if(o&&okTactic(o.tac)){ change(()=>{S.tac=clean(o.tac);S.sel=-1;S.hi=null;}); if(S.view==='sim')render(); dlg.close(); toast(`Loaded "${o.n}".`);} return false; }
+    if(b=q('[data-load]')){ const o=L[b.dataset.load]; if(o&&okTactic(o.tac)){ change(()=>{S.tac=clean(o.tac);S.sel=-1;S.hi=null;}); if(S.view!=='tac')render(); dlg.close(); toast(`Loaded "${o.n}".`);} return false; }
     if(b=q('[data-del]')){ const i=+b.dataset.del; if(arm===i){ L.splice(i,1); store.set(SAVES,L); arm=-1; } else arm=i; return true; }
     if(q('[data-copy]')){ const c=btoa(unescape(encodeURIComponent(JSON.stringify(S.tac)))); $('code').value=c; $('code').select(); (navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Select the code and copy it.')); return false; }
     if(q('[data-paste]')){ let o=null; try{ o=JSON.parse(decodeURIComponent(escape(atob($('code').value.trim())))); }catch{} if(okTactic(o)){ change(()=>{S.tac=clean(o);S.sel=-1;S.hi=null;}); dlg.close(); toast('Tactic loaded.'); } else toast('That code does not work. Copy it again in full.'); return false; } }); };
 $('btn-about').onclick=()=>openDlg('How far to trust this',()=>`<p>This is a teaching model of FM24 roles. FM24's match engine is closed, so nothing here is copied from it and it does not predict results.</p>
   <h3>What follows FM24</h3><ul class="pl"><li>All 45 FM24 roles with their duties, in the slots that offer them. FM26 and FM27 roles are left out.</li><li>The three instruction groups, plus player instructions.</li><li>The FM24 rotations Sports Interactive described: the inverted wing-back pairing with the pivot and taking priority over a libero, the inverted full-back and half-back making a back three, a number ten making room for a runner, and wide forwards staying wider when a midfielder takes their half-space.</li></ul>
   <h3>What is estimated</h3><ul class="pl"><li>Every distance and timing. Trust the pattern, not the metres.</li><li>The clash check. It compares average positions with the ball in seven places.</li><li>Tactical styles are close to FM24's presets, not exact copies.</li><li>FM24 locks or pre-ticks some player instructions for certain roles. Here you can use them all.</li><li>Automatic duty means Defend on Defensive and below, Attack on Attacking and above, and Support in between.</li></ul>
-  <h3>Positions and thoughts</h3><p>One still picture per phase: where the role should end up, with an arrow from the phase before. The thoughts are written for this app from what each role does. FM24 does not show thoughts or fixed spots like this.</p><h3>Reading the screens</h3><ul class="pl"><li>Ring and text colour show duty: red Defend, blue Support, green Attack.</li><li>Board lines: thin mint works well, orange dashes get close, thick red clashes.</li><li>In the simulation your team attacks left to right. Changing one player keeps the same random choices, so what differs comes from your change. It can still change who gets the pass.</li></ul>
+  <h3>Positions and thoughts</h3><p>One still picture per phase: where the role should end up, with an arrow from the phase before. The thoughts are written for this app from what each role does. FM24 does not show thoughts or fixed spots like this.</p><h3>Match map</h3><p>The app plays about 27 minutes of ball in play, a rough estimate for one half, against opponents of equal strength, then adds up positions and passes. Moves often restart from your goalkeeper, so he and the centre-backs see a bit more of the ball than in a real match. Use it to compare tactics, not to predict numbers.</p><h3>Reading the screens</h3><ul class="pl"><li>Ring and text colour show duty: red Defend, blue Support, green Attack.</li><li>Board lines: thin mint works well, orange dashes get close, thick red clashes.</li><li>In the simulation your team attacks left to right. Changing one player keeps the same random choices, so what differs comes from your change. It can still change who gets the pass.</li></ul>
   <p>Not affiliated with Sports Interactive or SEGA.</p>`);
 
 function start(d){ d=d||{}; const kept=store.get(KEY); const src=d.tac?d:kept;
@@ -1263,9 +1328,9 @@ function start(d){ d=d||{}; const kept=store.get(KEY); const src=d.tac?d:kept;
   if(d.sel>=0&&d.sel<11) S.sel=d.sel; if(d.t) t=d.t;
   const th=()=>{ const a=document.documentElement.dataset.theme; dark=a?a==='dark':matchMedia('(prefers-color-scheme:dark)').matches; dirty=true; }; th();
   const thObs=new MutationObserver(th); thObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']}); matchMedia('(prefers-color-scheme:dark)').addEventListener('change',th);
-  const szObs=new ResizeObserver(()=>{ if(S.view==='sim') size(); }); szObs.observe($('cv'));
+  const szObs=new ResizeObserver(()=>{ if(S.view!=='tac') size(); }); szObs.observe($('cv')); szObs.observe($('mcv'));
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>dirty=true);
-  fit=analyse(S.tac); const v=d.view||(location.hash==='#simulation'?'sim':'tac'); const keep=S.sel; go(v,false); if(d.view&&keep!==S.sel){S.sel=keep;render();} requestAnimationFrame(tick); }
+  fit=analyse(S.tac); const v=d.view||fromHash(); const keep=S.sel; go(v,false); if(d.view&&keep!==S.sel){S.sel=keep;render();} requestAnimationFrame(tick); }
 window.claude?.hot?.snapshot(()=>({tac:S.tac,opp:S.opp,seed:S.seed,view:S.view,sel:S.sel,t,mode:S.mode,ph:S.ph}));
 if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data??{});
 }
